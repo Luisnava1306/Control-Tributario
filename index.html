@@ -428,7 +428,7 @@
                         </div>
                     </div>
                     <div id="grouped-mail-dispatch-bar" class="space-y-2"></div>
-                    <div id="calendar-reminders-results" class="space-y-3"></div>
+                    <div id="calendar-reminders-results" class="space-y-2"></div>
                     <div id="alerts-results" class="space-y-3"></div>
                 </div>
             </main>
@@ -783,12 +783,6 @@
             }
         }
 
-        function saveToLocalStorage() {
-            localStorage.setItem('lc_groups_native', JSON.stringify(groups));
-            localStorage.setItem('lc_clients_native', JSON.stringify(clients));
-            localStorage.setItem('lc_obligations_native', JSON.stringify(obligations));
-        }
-
         function exportBackupJson() {
             const payload = {
                 exportedAt: new Date().toISOString(),
@@ -833,6 +827,12 @@
                 }
             };
             reader.readAsText(file);
+        }
+
+        function saveToLocalStorage() {
+            localStorage.setItem('lc_groups_native', JSON.stringify(groups));
+            localStorage.setItem('lc_clients_native', JSON.stringify(clients));
+            localStorage.setItem('lc_obligations_native', JSON.stringify(obligations));
         }
 
         function formatDate(dateStr) {
@@ -1741,7 +1741,6 @@
             const searchRaw = (document.getElementById('pf-filter-search')?.value || '').trim();
             const searchNorm = normalizeSearchText(searchRaw);
 
-            // Universo de clientes según filtro de grupo/búsqueda para calcular faltantes con precisión
             const scopedClients = clients.filter(c => {
                 const cGroup = (c.group || '').trim();
                 if (groupFilter === '__SIN_GRUPO__' && cGroup) return false;
@@ -1757,7 +1756,6 @@
                 return true;
             });
 
-            // Registros parafiscales que cumplen tributo, grupo y búsqueda (sin filtrar por estado) para saber qué clientes ya tienen registro
             const basePfObs = obligations.filter(o => {
                 if (!isParafiscalObligation(o)) return false;
                 if (taxFilter && !String(o.taxType || '').toUpperCase().includes(taxFilter)) return false;
@@ -1780,7 +1778,6 @@
                 return true;
             });
 
-            // Clientes que faltan por registrar en parafiscales (según tributo/grupo/búsqueda)
             const missingClients = scopedClients.filter(c => {
                 return !basePfObs.some(o => obligationMatchesClient(o, c));
             });
@@ -1789,7 +1786,6 @@
             const registeredEntriesCount = basePfObs.length;
             const missingClientsCount = missingClients.length;
 
-            // Registros mostrados según el filtro de estado seleccionado
             const pfObs = basePfObs.filter(o => {
                 if (statusFilter === 'PENDING' && o.status === 'Pagado') return false;
                 if (statusFilter !== 'PENDING' && statusFilter !== 'ALL' && o.status !== statusFilter) return false;
@@ -1888,7 +1884,6 @@
                 <div class="space-y-2.5">${rowsHtml}</div>
             `;
 
-            // Permite abrir/cerrar la lista al pasar el mouse encima del indicador
             const triggerBtn = document.getElementById('pf-missing-trigger');
             const popoverEl = document.getElementById('pf-missing-popover');
             if (triggerBtn && popoverEl) {
@@ -2483,30 +2478,31 @@
                 if (calendarReminders.length === 0) {
                     calRemindersEl.innerHTML = '';
                 } else {
-                    let calHtml = `
-                        <div class="bg-amber-950/30 border border-amber-500/30 rounded-2xl p-4 space-y-2.5">
-                            <div class="flex justify-between items-center">
-                                <span class="text-xs font-bold uppercase tracking-wider text-amber-300">📅 Alertas internas por declarar (${calendarReminders.length})</span>
-                                <span class="text-[11px] text-amber-200/70">Solo para ti · Aviso con ${REMINDER_DAYS_AHEAD} días de antelación</span>
-                            </div>
-                    `;
-                    calendarReminders.forEach(rem => {
+                    const singleLineRows = calendarReminders.map(rem => {
                         const encoded = encodeURIComponent(JSON.stringify(rem));
-                        calHtml += `
-                            <div class="bg-slate-900 p-3.5 rounded-xl border border-slate-800 flex flex-wrap justify-between items-center gap-3 text-xs">
-                                <div class="space-y-0.5">
-                                    <div class="font-semibold text-white">${rem.clientName} <span class="text-[11px] font-mono text-slate-400">(${rem.rif} · Terminal ${rem.terminal})</span>${rem.group ? ` · <span class="text-blue-300">${rem.group}</span>` : ''}</div>
-                                    <div class="text-amber-200 font-medium">${rem.taxType}</div>
-                                    <div class="text-[11px] text-slate-400">${rem.source} · ${rem.tramoLabel} · Fecha calendario: <span class="text-slate-200 font-medium">${formatDate(rem.dueDate)}</span>${rem.isOverdue ? ' · <span class="text-rose-400 font-semibold">Fecha alcanzada</span>' : ''}</div>
-                                </div>
-                                <button onclick="prefillFromCalendarReminder('${encoded}')" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-xl text-[11px] font-medium transition shrink-0">
-                                    Registrar ahora
+                        const overdueTag = rem.isOverdue ? ' · VENCIDA' : '';
+                        const groupPart = rem.group ? ` · ${rem.group}` : '';
+                        const summaryLine = `${rem.clientName} (${rem.rif || 'S/N'} · T${rem.terminal})${groupPart} — ${rem.taxType} — ${rem.tramoLabel} — Vence ${formatDate(rem.dueDate)}${overdueTag}`;
+                        return `
+                            <div class="bg-slate-900/95 px-3 py-2 rounded-xl border border-slate-800 flex items-center justify-between gap-3 text-xs whitespace-nowrap overflow-x-auto">
+                                <span class="text-slate-100 font-medium truncate">${escapeHtmlText(summaryLine)}</span>
+                                <button type="button" onclick="prefillFromCalendarReminder('${encoded}')" class="bg-blue-600 hover:bg-blue-500 text-white px-2.5 py-1 rounded-lg text-[11px] font-medium transition shrink-0">
+                                    Registrar
                                 </button>
                             </div>
                         `;
-                    });
-                    calHtml += `</div>`;
-                    calRemindersEl.innerHTML = calHtml;
+                    }).join('');
+
+                    calRemindersEl.innerHTML = `
+                        <div class="bg-amber-950/25 border border-amber-500/30 rounded-2xl p-3 space-y-1.5">
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-amber-300 px-1">
+                                Pendientes por registrar (${calendarReminders.length})
+                            </div>
+                            <div class="space-y-1.5">
+                                ${singleLineRows}
+                            </div>
+                        </div>
+                    `;
                 }
             }
 
