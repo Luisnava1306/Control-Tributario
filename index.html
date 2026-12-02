@@ -1697,6 +1697,40 @@
             }).join('');
         }
 
+        function escapeHtmlText(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function toggleMissingPfPopover(event) {
+            event.stopPropagation();
+            const pop = document.getElementById('pf-missing-popover');
+            if (pop) pop.classList.toggle('hidden');
+        }
+
+        document.addEventListener('click', (e) => {
+            const pop = document.getElementById('pf-missing-popover');
+            const trigger = document.getElementById('pf-missing-trigger');
+            if (!pop || pop.classList.contains('hidden')) return;
+            if (!pop.contains(e.target) && (!trigger || !trigger.contains(e.target))) {
+                pop.classList.add('hidden');
+            }
+        });
+
+        function obligationMatchesClient(ob, client) {
+            if (!ob || !client) return false;
+            if (ob.clientId && String(ob.clientId) === String(client.id)) return true;
+            const cRif = (client.rif || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+            const oRif = (ob.rif || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+            if (cRif && oRif && cRif === oRif) return true;
+            const cName = normalizeSearchText(client.name || '');
+            const oName = normalizeSearchText(ob.clientName || '');
+            return Boolean(cName && oName && cName === oName);
+        }
+
         function renderParafiscalesTab() {
             const container = document.getElementById('parafiscales-results');
             if (!container) return;
@@ -1707,12 +1741,25 @@
             const searchRaw = (document.getElementById('pf-filter-search')?.value || '').trim();
             const searchNorm = normalizeSearchText(searchRaw);
 
-            const pfObs = obligations.filter(o => {
+            // Universo de clientes según filtro de grupo/búsqueda para calcular faltantes con precisión
+            const scopedClients = clients.filter(c => {
+                const cGroup = (c.group || '').trim();
+                if (groupFilter === '__SIN_GRUPO__' && cGroup) return false;
+                if (groupFilter && groupFilter !== '__SIN_GRUPO__' && cGroup !== groupFilter) return false;
+                if (searchNorm) {
+                    const nameNorm = normalizeSearchText(c.name || '');
+                    const rifClean = (c.rif || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+                    const compactSearch = searchNorm.replace(/[^a-z0-9]/g, '');
+                    if (!nameNorm.includes(searchNorm) && !(compactSearch.length > 0 && rifClean.includes(compactSearch))) {
+                        return false;
+                    }
+                }
+                return true;
+            });
+
+            // Registros parafiscales que cumplen tributo, grupo y búsqueda (sin filtrar por estado) para saber qué clientes ya tienen registro
+            const basePfObs = obligations.filter(o => {
                 if (!isParafiscalObligation(o)) return false;
-
-                if (statusFilter === 'PENDING' && o.status === 'Pagado') return false;
-                if (statusFilter !== 'PENDING' && statusFilter !== 'ALL' && o.status !== statusFilter) return false;
-
                 if (taxFilter && !String(o.taxType || '').toUpperCase().includes(taxFilter)) return false;
 
                 const matchedClient = resolveMatchingClient(o.rif, o.clientName);
@@ -1730,7 +1777,22 @@
                     const matchTax = taxNorm.includes(searchNorm);
                     if (!matchName && !matchRif && !matchTax) return false;
                 }
+                return true;
+            });
 
+            // Clientes que faltan por registrar en parafiscales (según tributo/grupo/búsqueda)
+            const missingClients = scopedClients.filter(c => {
+                return !basePfObs.some(o => obligationMatchesClient(o, c));
+            });
+
+            const totalClientsCount = scopedClients.length;
+            const registeredEntriesCount = basePfObs.length;
+            const missingClientsCount = missingClients.length;
+
+            // Registros mostrados según el filtro de estado seleccionado
+            const pfObs = basePfObs.filter(o => {
+                if (statusFilter === 'PENDING' && o.status === 'Pagado') return false;
+                if (statusFilter !== 'PENDING' && statusFilter !== 'ALL' && o.status !== statusFilter) return false;
                 return true;
             });
 
@@ -1741,6 +1803,40 @@
                 const t = o.taxType || 'Parafiscal';
                 totalsByTax[t] = (totalsByTax[t] || 0) + parseToNumber(o.amountStr);
             });
+
+            const missingListItemsHtml = missingClients.length === 0
+                ? `<div class="text-xs text-emerald-300 py-1">Todos los clientes registrados tienen entrada parafiscal.</div>`
+                : missingClients.map(c => `
+                    <div class="py-1.5 px-2 rounded-lg bg-slate-950/80 border border-slate-800/90 flex justify-between items-center gap-2 text-xs">
+                        <span class="font-medium text-white truncate">${escapeHtmlText(c.name)}</span>
+                        <span class="font-mono text-[11px] text-slate-400 shrink-0">${escapeHtmlText(c.rif || 'S/N')}</span>
+                    </div>
+                `).join('');
+
+            const coverageBadgeHtml = `
+                <div class="relative inline-block">
+                    <button
+                        type="button"
+                        id="pf-missing-trigger"
+                        onclick="toggleMissingPfPopover(event)"
+                        class="text-[11px] bg-slate-900 hover:bg-slate-800 text-amber-300 border border-amber-500/40 px-3 py-1 rounded-full font-mono font-semibold transition cursor-pointer"
+                    >
+                        ${registeredEntriesCount} registros de ${totalClientsCount} · Faltan ${missingClientsCount}
+                    </button>
+                    <div
+                        id="pf-missing-popover"
+                        class="hidden group-hover:block hover:block z-30 absolute left-0 sm:left-auto sm:right-0 mt-2 w-80 max-w-[85vw] bg-slate-950 border border-slate-700 rounded-2xl shadow-2xl p-3.5 space-y-2"
+                    >
+                        <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                            <span class="text-xs font-bold text-white">Faltan por registrar (${missingClientsCount})</span>
+                            <span class="text-[10px] text-slate-400 font-mono">${registeredEntriesCount}/${totalClientsCount}</span>
+                        </div>
+                        <div class="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+                            ${missingListItemsHtml}
+                        </div>
+                    </div>
+                </div>
+            `;
 
             const summaryCardsHtml = Object.keys(totalsByTax).length > 0
                 ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">` +
@@ -1782,15 +1878,35 @@
 
             container.innerHTML = `
                 <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-800 pb-3">
-                    <div>
+                    <div class="flex flex-wrap items-center gap-2 group">
                         <span class="text-sm font-bold text-white">Resumen de Parafiscales</span>
-                        <span class="ml-2 text-[11px] bg-slate-900 text-slate-300 border border-slate-700 px-2.5 py-0.5 rounded-full font-mono">${pfObs.length} registro(s)</span>
+                        ${coverageBadgeHtml}
                     </div>
                     <div class="font-mono text-sm font-bold text-white">Total: Bs. ${formatCurrency(totalBs)}</div>
                 </div>
                 ${summaryCardsHtml}
                 <div class="space-y-2.5">${rowsHtml}</div>
             `;
+
+            // Permite abrir/cerrar la lista al pasar el mouse encima del indicador
+            const triggerBtn = document.getElementById('pf-missing-trigger');
+            const popoverEl = document.getElementById('pf-missing-popover');
+            if (triggerBtn && popoverEl) {
+                let hideTimer = null;
+                const showPop = () => {
+                    clearTimeout(hideTimer);
+                    popoverEl.classList.remove('hidden');
+                };
+                const scheduleHide = () => {
+                    hideTimer = setTimeout(() => {
+                        popoverEl.classList.add('hidden');
+                    }, 150);
+                };
+                triggerBtn.addEventListener('mouseenter', showPop);
+                triggerBtn.addEventListener('mouseleave', scheduleHide);
+                popoverEl.addEventListener('mouseenter', showPop);
+                popoverEl.addEventListener('mouseleave', scheduleHide);
+            }
         }
 
         function groupObligationsByCategory(obsList) {
@@ -2470,7 +2586,7 @@
                                 <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
                                     <button type="button" onclick="sendSingleObligationEmail(${item.id})" class="bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/40 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">✉️ Email</button>
                                     <button onclick="markAsPaid(${item.id})" class="bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">Pagado</button>
-                                    <button onclick="editObligation(${item.id})" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2 py-1 rounded-lg text-[11px] font-medium transition">Editar</button>
+                                    <button onclick="editObligation(${item.id})" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">Editar</button>
                                     <button onclick="deleteObligation(${item.id})" class="text-slate-400 hover:text-white px-1.5 py-1 rounded-lg text-[11px] font-medium transition">Borrar</button>
                                 </div>
                             </div>
