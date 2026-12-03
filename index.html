@@ -70,7 +70,7 @@
                     </button>
                     <button onclick="switchTab('periods')" id="btn-periods" class="w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium transition flex items-center gap-2.5 text-slate-700 hover:bg-slate-200/60 hover:text-slate-900">
                         <span>📅</span>
-                        <span>Filtro Mes</span>
+                        <span>Periodos Anteriores</span>
                     </button>
                     <button onclick="switchTab('alerts')" id="btn-alerts" class="w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium transition flex items-center gap-2.5 text-slate-700 hover:bg-slate-200/60 hover:text-slate-900">
                         <span>⚠️</span>
@@ -171,10 +171,10 @@
                         <button onclick="switchTab('periods')" class="text-left bg-slate-50/70 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 p-5 rounded-2xl transition group space-y-2">
                             <div class="flex items-center justify-between">
                                 <span class="text-2xl">📅</span>
-                                <span id="menu-periods-badge" class="text-[11px] bg-white text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-full font-medium">Mensual</span>
+                                <span id="menu-periods-badge" class="text-[11px] bg-white text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-full font-medium">Años y Meses</span>
                             </div>
-                            <div class="text-sm font-semibold text-slate-900">Filtro por Periodo / Mes</div>
-                            <p class="text-xs text-slate-500 leading-relaxed">Filtrar obligaciones registradas por mes y ver el monto acumulado del periodo.</p>
+                            <div class="text-sm font-semibold text-slate-900">Consulta Periodos Anteriores</div>
+                            <p class="text-xs text-slate-500 leading-relaxed">Verificar obligaciones por año, mes, grupo o cliente con historial persistente.</p>
                         </button>
 
                         <button onclick="switchTab('alerts')" id="menu-card-alerts" class="text-left bg-slate-50/70 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 p-5 rounded-2xl transition group space-y-2">
@@ -229,21 +229,8 @@
                             </div>
                             <div class="grid grid-cols-2 gap-2.5">
                                 <div>
-                                    <label class="text-xs font-medium text-slate-700 mb-1 block">Periodo (Mes)</label>
-                                    <select id="ob-period" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition">
-                                        <option>Enero 2026</option>
-                                        <option>Febrero 2026</option>
-                                        <option>Marzo 2026</option>
-                                        <option>Abril 2026</option>
-                                        <option>Mayo 2026</option>
-                                        <option>Junio 2026</option>
-                                        <option>Julio 2026</option>
-                                        <option>Agosto 2026</option>
-                                        <option>Septiembre 2026</option>
-                                        <option>Octubre 2026</option>
-                                        <option selected>Noviembre 2026</option>
-                                        <option>Diciembre 2026</option>
-                                    </select>
+                                    <label class="text-xs font-medium text-slate-700 mb-1 block">Periodo (Mes y Año)</label>
+                                    <select id="ob-period" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition"></select>
                                 </div>
                                 <div>
                                     <label class="text-xs font-medium text-slate-700 mb-1 block">Vencimiento *</label>
@@ -411,25 +398,36 @@
                     <div id="parafiscales-results" class="space-y-4"></div>
                 </div>
 
-                <!-- 5. CONSULTAS POR PERIODO / MES -->
+                <!-- 5. CONSULTA PERIODOS ANTERIORES (AÑO, MES, GRUPO Y CLIENTE) -->
                 <div id="tab-periods" class="hidden bg-slate-50/80 p-6 rounded-2xl border border-slate-200 space-y-6">
-                    <div class="border-b border-slate-200 pb-5 max-w-sm">
-                        <label class="text-xs font-medium text-slate-700 mb-1 block">Seleccionar periodo (Mes)</label>
-                        <select id="filter-period" onchange="handlePeriodQuery(this.value)" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-sm font-medium focus:border-blue-600 focus:outline-none transition">
-                            <option value="">-- Seleccionar mes --</option>
-                            <option>Enero 2026</option>
-                            <option>Febrero 2026</option>
-                            <option>Marzo 2026</option>
-                            <option>Abril 2026</option>
-                            <option>Mayo 2026</option>
-                            <option>Junio 2026</option>
-                            <option>Julio 2026</option>
-                            <option>Agosto 2026</option>
-                            <option>Septiembre 2026</option>
-                            <option>Octubre 2026</option>
-                            <option selected>Noviembre 2026</option>
-                            <option>Diciembre 2026</option>
-                        </select>
+                    <div class="border-b border-slate-200 pb-5 space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                            <div>
+                                <label for="filter-year" class="text-xs font-medium text-slate-700 mb-1 block">Año</label>
+                                <select id="filter-year" onchange="handlePeriodQuery()" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-sm font-medium focus:border-blue-600 focus:outline-none transition"></select>
+                            </div>
+                            <div>
+                                <label for="filter-period" class="text-xs font-medium text-slate-700 mb-1 block">Mes</label>
+                                <select id="filter-period" onchange="handlePeriodQuery()" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-sm font-medium focus:border-blue-600 focus:outline-none transition"></select>
+                            </div>
+                            <div>
+                                <label for="filter-period-group" class="text-xs font-medium text-slate-700 mb-1 block">Grupo</label>
+                                <select id="filter-period-group" onchange="handlePeriodGroupChange()" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-sm font-medium focus:border-blue-600 focus:outline-none transition">
+                                    <option value="">Todos los grupos</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="filter-period-client" class="text-xs font-medium text-slate-700 mb-1 block">Cliente</label>
+                                <select id="filter-period-client" onchange="handlePeriodQuery()" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-sm font-medium focus:border-blue-600 focus:outline-none transition">
+                                    <option value="">Todos los clientes</option>
+                                </select>
+                            </div>
+                            <div class="flex items-end">
+                                <button type="button" onclick="resetHistoricalPeriodFilter()" class="w-full bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3.5 py-2.5 rounded-xl text-xs font-medium transition">
+                                    Reiniciar (Nov 2026)
+                                </button>
+                            </div>
+                        </div>
                     </div>
                     <div id="period-results" class="space-y-3"></div>
                 </div>
@@ -496,23 +494,18 @@
             ctx.textAlign = 'left';
             ctx.textBaseline = 'alphabetic';
 
-            // Proporciones fieles al logo Legal & Contable (bloque total ~228px de ancho, 84px de alto)
             const totalW = 228;
             const startX = centerX - totalW / 2;
 
-            // L arriba a la izquierda
             ctx.font = '400 44px Georgia, "Times New Roman", serif';
             ctx.fillText('L', startX + 8, topY + 42);
 
-            // & abajo a la izquierda
             ctx.font = '400 32px Georgia, "Times New Roman", serif';
             ctx.fillText('&', startX + 2, topY + 74);
 
-            // C grande solapada a la derecha del monograma
             ctx.font = '400 54px Georgia, "Times New Roman", serif';
             ctx.fillText('C', startX + 34, topY + 74);
 
-            // Línea divisoria vertical
             const dividerX = startX + 94;
             ctx.lineWidth = 2.4;
             ctx.beginPath();
@@ -520,7 +513,6 @@
             ctx.lineTo(dividerX, topY + 78);
             ctx.stroke();
 
-            // Texto "Legal &" y "Contable."
             const textX = dividerX + 12;
             ctx.font = '400 27px Georgia, "Times New Roman", serif';
             ctx.fillText('Legal &', textX, topY + 35);
@@ -536,6 +528,11 @@
         const RPVH_BUSINESS_DAYS = 5;
         const RPVH_ALERT_DAYS_BEFORE_DUE = 2;
 
+        const ORDERED_MONTHS = [
+            "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+            "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
+        ];
+
         const MONTH_NAMES_ES = {
             "01": "Enero",
             "02": "Febrero",
@@ -550,6 +547,168 @@
             "11": "Noviembre",
             "12": "Diciembre"
         };
+
+        function parsePeriodParts(periodStr) {
+            const raw = String(periodStr || '').trim();
+            if (!raw) return { month: '', year: '' };
+            const yearMatch = raw.match(/\b(19|20)\d{2}\b/);
+            const year = yearMatch ? yearMatch[0] : '';
+            const withoutYear = raw.replace(/\b(19|20)\d{2}\b/g, '').trim();
+            const matchedMonth = ORDERED_MONTHS.find(m =>
+                normalizeSearchText(withoutYear).includes(normalizeSearchText(m))
+            );
+            return {
+                month: matchedMonth || withoutYear,
+                year
+            };
+        }
+
+        function getAvailableYears() {
+            const yearsSet = new Set(["2024", "2025", "2026", "2027", "2028", "2029", "2030"]);
+            obligations.forEach(o => {
+                const parts = parsePeriodParts(o.period);
+                if (parts.year) yearsSet.add(parts.year);
+                if (o.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(String(o.dueDate))) {
+                    yearsSet.add(String(o.dueDate).slice(0, 4));
+                }
+            });
+            return Array.from(yearsSet).sort((a, b) => Number(b) - Number(a));
+        }
+
+        function getAvailableMonths() {
+            const monthsSet = new Set(ORDERED_MONTHS);
+            obligations.forEach(o => {
+                const parts = parsePeriodParts(o.period);
+                if (parts.month) monthsSet.add(parts.month);
+            });
+            return Array.from(monthsSet).sort((a, b) => {
+                const idxA = ORDERED_MONTHS.indexOf(a);
+                const idxB = ORDERED_MONTHS.indexOf(b);
+                if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+                if (idxA !== -1) return -1;
+                if (idxB !== -1) return 1;
+                return a.localeCompare(b, 'es');
+            });
+        }
+
+        function getPeriodClientChoices(selectedGroup) {
+            const namesMap = new Map();
+
+            clients.forEach(c => {
+                const cGroup = (c.group || '').trim();
+                if (selectedGroup === '__SIN_GRUPO__' && cGroup) return;
+                if (selectedGroup && selectedGroup !== '__SIN_GRUPO__' && cGroup !== selectedGroup) return;
+                if (c.name) namesMap.set(normalizeSearchText(c.name), c.name);
+            });
+
+            obligations.forEach(o => {
+                const matched = resolveMatchingClient(o.rif, o.clientName);
+                const obGroup = (o.group || matched?.group || '').trim();
+                if (selectedGroup === '__SIN_GRUPO__' && obGroup) return;
+                if (selectedGroup && selectedGroup !== '__SIN_GRUPO__' && obGroup !== selectedGroup) return;
+                if (o.clientName) {
+                    const key = normalizeSearchText(o.clientName);
+                    if (!namesMap.has(key)) namesMap.set(key, o.clientName);
+                }
+            });
+
+            return Array.from(namesMap.values()).sort((a, b) => a.localeCompare(b, 'es'));
+        }
+
+        function populatePeriodSelectors(selectedPeriodValue = '') {
+            const obPeriodEl = document.getElementById('ob-period');
+            const yearFilterEl = document.getElementById('filter-year');
+            const monthFilterEl = document.getElementById('filter-period');
+            const groupFilterEl = document.getElementById('filter-period-group');
+            const clientFilterEl = document.getElementById('filter-period-client');
+
+            const years = getAvailableYears();
+            const months = getAvailableMonths();
+
+            if (obPeriodEl) {
+                const currentVal = selectedPeriodValue || obPeriodEl.value || 'Noviembre 2026';
+                const periodChoices = [];
+                years.slice().reverse().forEach(yr => {
+                    ORDERED_MONTHS.forEach(mo => {
+                        periodChoices.push(`${mo} ${yr}`);
+                    });
+                });
+                if (currentVal && !periodChoices.includes(currentVal)) {
+                    periodChoices.unshift(currentVal);
+                }
+                obPeriodEl.innerHTML = periodChoices.map(p =>
+                    `<option value="${escapeHtmlText(p)}" ${p === currentVal ? 'selected' : ''}>${escapeHtmlText(p)}</option>`
+                ).join('');
+            }
+
+            if (yearFilterEl) {
+                const prevYear = yearFilterEl.value !== undefined && yearFilterEl.dataset.initialized === '1'
+                    ? yearFilterEl.value
+                    : '2026';
+                yearFilterEl.innerHTML =
+                    `<option value="">Todos los años</option>` +
+                    years.map(y => `<option value="${y}">${y}</option>`).join('');
+                yearFilterEl.value = prevYear;
+                yearFilterEl.dataset.initialized = '1';
+            }
+
+            if (monthFilterEl) {
+                const prevMonth = monthFilterEl.value !== undefined && monthFilterEl.dataset.initialized === '1'
+                    ? monthFilterEl.value
+                    : 'Noviembre';
+                monthFilterEl.innerHTML =
+                    `<option value="">Todos los meses</option>` +
+                    months.map(m => `<option value="${escapeHtmlText(m)}">${escapeHtmlText(m)}</option>`).join('');
+                monthFilterEl.value = prevMonth;
+                monthFilterEl.dataset.initialized = '1';
+            }
+
+            const prevGroup = groupFilterEl?.value || '';
+            if (groupFilterEl) {
+                groupFilterEl.innerHTML =
+                    '<option value="">Todos los grupos</option>' +
+                    groups.map(g => `<option value="${escapeHtmlText(g.name)}">${escapeHtmlText(g.name)}</option>`).join('') +
+                    '<option value="__SIN_GRUPO__">Sin grupo</option>';
+                groupFilterEl.value = prevGroup;
+            }
+
+            if (clientFilterEl) {
+                const prevClient = clientFilterEl.value || '';
+                const clientChoices = getPeriodClientChoices(prevGroup);
+                clientFilterEl.innerHTML =
+                    '<option value="">Todos los clientes</option>' +
+                    clientChoices.map(name => `<option value="${escapeHtmlText(name)}">${escapeHtmlText(name)}</option>`).join('');
+                clientFilterEl.value = clientChoices.includes(prevClient) ? prevClient : '';
+            }
+        }
+
+        function handlePeriodGroupChange() {
+            const groupFilterEl = document.getElementById('filter-period-group');
+            const clientFilterEl = document.getElementById('filter-period-client');
+            const selectedGroup = groupFilterEl?.value || '';
+            if (clientFilterEl) {
+                const clientChoices = getPeriodClientChoices(selectedGroup);
+                const prevClient = clientFilterEl.value || '';
+                clientFilterEl.innerHTML =
+                    '<option value="">Todos los clientes</option>' +
+                    clientChoices.map(name => `<option value="${escapeHtmlText(name)}">${escapeHtmlText(name)}</option>`).join('');
+                clientFilterEl.value = clientChoices.includes(prevClient) ? prevClient : '';
+            }
+            handlePeriodQuery();
+        }
+
+        function resetHistoricalPeriodFilter() {
+            const yearFilterEl = document.getElementById('filter-year');
+            const monthFilterEl = document.getElementById('filter-period');
+            const groupFilterEl = document.getElementById('filter-period-group');
+            const clientFilterEl = document.getElementById('filter-period-client');
+            if (yearFilterEl) yearFilterEl.value = '2026';
+            if (monthFilterEl) monthFilterEl.value = 'Noviembre';
+            if (groupFilterEl) groupFilterEl.value = '';
+            populatePeriodSelectors();
+            if (clientFilterEl) clientFilterEl.value = '';
+            handlePeriodQuery();
+        }
 
         const taxCalendars = {
             year: 2026,
@@ -667,7 +826,7 @@
             directory: { title: "Directorio de Clientes", subtitle: "Registro y edición de clientes, RIF, tipo de contribuyente y correo" },
             consult: { title: "Recibos y Consultas", subtitle: "Consulta por grupo o empresa y descarga de recibos PNG" },
             parafiscales: { title: "Consulta Parafiscales", subtitle: "Vista rápida de SSO/IVSS, RPVH, INCES, CLAD y FONACIT" },
-            periods: { title: "Filtro por Periodo / Mes", subtitle: "Revisión de compromisos agrupados por mes" },
+            periods: { title: "Consulta Periodos Anteriores", subtitle: "Verificación histórica por año, mes, grupo y cliente" },
             alerts: { title: "Alertas y Vencimientos", subtitle: "Prioridad 1: obligaciones por declarar · Prioridad 2: vencimientos" }
         };
 
@@ -1117,6 +1276,7 @@
             }
             updateNavTabStyles();
             if (tab === 'parafiscales') renderParafiscalesTab();
+            if (tab === 'periods') handlePeriodQuery();
         }
 
         function getCurrentClientTaxpayerType() {
@@ -1563,6 +1723,7 @@
                 hideClientSuggestions();
                 document.getElementById('ob-category').value = rem.category || 'Impuestos Nacionales (SENIAT)';
                 updateTaxOptions(rem.taxType || '');
+                populatePeriodSelectors(rem.period || 'Noviembre 2026');
                 document.getElementById('ob-period').value = rem.period || 'Noviembre 2026';
                 document.getElementById('ob-duedate').value = rem.dueDate || '';
                 document.getElementById('ob-status').value = 'Por pagar';
@@ -1671,6 +1832,7 @@
                 hideClientSuggestions();
                 document.getElementById('ob-category').value = o.category || 'Impuestos Nacionales (SENIAT)';
                 updateTaxOptions(o.taxType || '');
+                populatePeriodSelectors(o.period || 'Noviembre 2026');
                 document.getElementById('ob-period').value = o.period || 'Noviembre 2026';
                 document.getElementById('ob-duedate').value = o.dueDate || '';
                 document.getElementById('ob-amount').value = o.amountStr || '';
@@ -2263,37 +2425,241 @@
             container.innerHTML = html;
         }
 
-        function handlePeriodQuery(periodName) {
+        function obligationMatchesYearAndMonth(obligation, selectedYear, selectedMonth) {
+            if (!selectedYear && !selectedMonth) return true;
+            const periodStr = String(obligation.period || '').trim();
+            const parts = parsePeriodParts(periodStr);
+            const dueYear = obligation.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(String(obligation.dueDate))
+                ? String(obligation.dueDate).slice(0, 4)
+                : '';
+
+            const yearMatches = !selectedYear || parts.year === selectedYear || dueYear === selectedYear;
+            const monthMatches = !selectedMonth ||
+                normalizeSearchText(parts.month) === normalizeSearchText(selectedMonth) ||
+                normalizeSearchText(periodStr).includes(normalizeSearchText(selectedMonth));
+
+            return yearMatches && monthMatches;
+        }
+
+        function obligationMatchesGroupAndClient(obligation, selectedGroup, selectedClient) {
+            const matched = resolveMatchingClient(obligation.rif, obligation.clientName);
+            const itemGroup = (obligation.group || matched?.group || '').trim();
+
+            if (selectedGroup === '__SIN_GRUPO__' && itemGroup) return false;
+            if (selectedGroup && selectedGroup !== '__SIN_GRUPO__' && itemGroup !== selectedGroup) return false;
+
+            if (selectedClient) {
+                const obName = normalizeSearchText(obligation.clientName || '');
+                const matchedName = normalizeSearchText(matched?.name || '');
+                const targetName = normalizeSearchText(selectedClient);
+                if (obName !== targetName && matchedName !== targetName) return false;
+            }
+
+            return true;
+        }
+
+        function getFilteredPeriodObligations() {
+            const selectedYear = (document.getElementById('filter-year')?.value || '').trim();
+            const selectedMonth = (document.getElementById('filter-period')?.value || '').trim();
+            const selectedGroup = (document.getElementById('filter-period-group')?.value || '').trim();
+            const selectedClient = (document.getElementById('filter-period-client')?.value || '').trim();
+
+            const filteredObs = obligations.filter(o =>
+                obligationMatchesYearAndMonth(o, selectedYear, selectedMonth) &&
+                obligationMatchesGroupAndClient(o, selectedGroup, selectedClient)
+            );
+
+            const periodLabel = selectedMonth && selectedYear
+                ? `${selectedMonth} ${selectedYear}`
+                : selectedYear
+                    ? `Año ${selectedYear} (Todos los meses)`
+                    : selectedMonth
+                        ? `${selectedMonth} (Todos los años)`
+                        : 'Todos los años y meses';
+
+            const groupText = selectedGroup === '__SIN_GRUPO__'
+                ? 'Sin grupo'
+                : (selectedGroup || 'Todos los grupos');
+            const clientText = selectedClient || 'Todos los clientes';
+
+            return {
+                selectedYear,
+                selectedMonth,
+                selectedGroup,
+                selectedClient,
+                filteredObs,
+                periodLabel,
+                groupText,
+                clientText
+            };
+        }
+
+        function downloadPeriodFilteredPng() {
+            const { filteredObs, periodLabel, groupText, clientText } = getFilteredPeriodObligations();
+            const totalPeriod = filteredObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
+
+            const canvasWidth = 1400;
+            const marginX = 40;
+            const innerWidth = canvasWidth - marginX * 2;
+            const rowHeight = 52;
+            const headerHeight = 258;
+            const itemsHeight = filteredObs.length === 0 ? 54 : filteredObs.length * rowHeight;
+            const footerHeight = 84;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = canvasWidth;
+            canvas.height = headerHeight + itemsHeight + footerHeight + 36;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.strokeStyle = '#111827';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(16, 16, canvas.width - 32, canvas.height - 32);
+
+            drawCompanyLogoOnCanvas(ctx, canvas.width / 2, 26);
+
+            ctx.fillStyle = '#000000';
+            ctx.font = '14px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Control Tributario y Parafiscal - Consulta de Periodos', canvas.width / 2, 128);
+
+            ctx.strokeStyle = '#111827';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(marginX, 146);
+            ctx.lineTo(canvas.width - marginX, 146);
+            ctx.stroke();
+
+            ctx.fillStyle = '#000000';
+            ctx.font = 'bold 16px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(`Periodo: ${periodLabel}`, marginX, 178);
+
+            ctx.font = '13px sans-serif';
+            ctx.fillText(`Grupo: ${groupText}  ·  Cliente: ${clientText}`, marginX, 202);
+            ctx.fillText(`Fecha de Emisión: ${formatDate(new Date().toISOString().split('T')[0])}  ·  Registros: ${filteredObs.length}`, marginX, 224);
+
+            ctx.font = 'bold 13px sans-serif';
+            ctx.fillText('DETALLE DE OBLIGACIONES FILTRADAS:', marginX, 248);
+
+            let y = headerHeight;
+
+            if (filteredObs.length === 0) {
+                ctx.strokeStyle = '#111827';
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(marginX, y, innerWidth, 44);
+                ctx.fillStyle = '#000000';
+                ctx.font = 'italic 13px sans-serif';
+                ctx.textAlign = 'left';
+                ctx.fillText('No hay obligaciones registradas para este criterio de búsqueda.', marginX + 16, y + 26);
+                y += 54;
+            } else {
+                filteredObs.forEach((o, idx) => {
+                    const matched = resolveMatchingClient(o.rif, o.clientName);
+                    const grpBadge = (o.group || matched?.group || '').trim();
+                    const amountText = `Bs. ${o.amountStr || '0,00'}`;
+
+                    ctx.font = 'bold 14px monospace';
+                    const amountWidth = ctx.measureText(amountText).width;
+                    const maxLeftWidth = innerWidth - amountWidth - 44;
+
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.lineWidth = 1;
+                    if (idx > 0) {
+                        ctx.beginPath();
+                        ctx.moveTo(marginX, y);
+                        ctx.lineTo(canvas.width - marginX, y);
+                        ctx.stroke();
+                    }
+
+                    ctx.fillStyle = '#000000';
+                    ctx.font = 'bold 13px sans-serif';
+                    ctx.textAlign = 'left';
+                    const topLine = `${o.clientName || 'Cliente'}${grpBadge ? ` (${grpBadge})` : ''} — ${o.taxType || ''}`;
+                    ctx.fillText(fitTextToMaxWidth(ctx, topLine, maxLeftWidth), marginX + 12, y + 20);
+
+                    ctx.font = '12px sans-serif';
+                    const subLine = `Periodo: ${o.period || 'N/A'} · ${o.category || 'N/A'} · Vence: ${formatDate(o.dueDate)} · Estado: ${o.status || 'Por pagar'}`;
+                    ctx.fillText(fitTextToMaxWidth(ctx, subLine, maxLeftWidth), marginX + 12, y + 39);
+
+                    ctx.fillStyle = '#000000';
+                    ctx.font = 'bold 14px monospace';
+                    ctx.textAlign = 'right';
+                    ctx.fillText(amountText, canvas.width - marginX - 12, y + 25);
+
+                    ctx.font = '11px sans-serif';
+                    ctx.fillText(o.status || 'Por pagar', canvas.width - marginX - 12, y + 41);
+
+                    y += rowHeight;
+                });
+            }
+
+            y += 10;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(marginX, y, innerWidth, footerHeight);
+            ctx.strokeStyle = '#111827';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(marginX, y, innerWidth, footerHeight);
+
+            ctx.fillStyle = '#000000';
+            ctx.font = 'bold 15px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText('TOTAL DEL PERIODO CONSULTADO', marginX + 24, y + 48);
+
+            ctx.font = 'bold 24px monospace';
+            ctx.textAlign = 'right';
+            ctx.fillText(`Bs. ${formatCurrency(totalPeriod)}`, canvas.width - marginX - 24, y + 51);
+            ctx.textAlign = 'left';
+
+            const fileSlug = `${periodLabel}_${groupText}_${clientText}`.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+            const link = document.createElement('a');
+            link.download = `Periodos_${fileSlug || 'Consulta'}.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+
+        function handlePeriodQuery() {
             const container = document.getElementById('period-results');
             if (!container) return;
-            if (!periodName) { container.innerHTML = ''; return; }
 
-            const periodObs = obligations.filter(o => o.period === periodName);
-            const totalPeriod = periodObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
+            const { filteredObs, periodLabel, groupText, clientText } = getFilteredPeriodObligations();
+            const totalPeriod = filteredObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
 
             let html = `
                 <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
-                    <div class="flex justify-between items-center border-b border-slate-200 pb-2.5">
-                        <span class="font-bold text-slate-900 text-base">${periodName}</span>
-                        <span class="text-xs text-slate-500 font-medium">${periodObs.length} registro(s)</span>
+                    <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-2.5">
+                        <div>
+                            <span class="font-bold text-slate-900 text-base block">${escapeHtmlText(periodLabel)}</span>
+                            <span class="text-[11px] text-slate-500">Grupo: <strong class="text-slate-700">${escapeHtmlText(groupText)}</strong> · Cliente: <strong class="text-slate-700">${escapeHtmlText(clientText)}</strong></span>
+                        </div>
+                        <div class="flex items-center gap-2.5 shrink-0">
+                            <span class="text-xs text-slate-500 font-medium">${filteredObs.length} registro(s)</span>
+                            <button type="button" onclick="downloadPeriodFilteredPng()" class="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-medium transition">
+                                Descargar PNG
+                            </button>
+                        </div>
                     </div>
                     <div class="divide-y divide-slate-200">
             `;
 
-            if (periodObs.length === 0) {
-                html += `<p class="text-xs text-slate-500 italic py-2">No hay obligaciones registradas para este periodo.</p>`;
+            if (filteredObs.length === 0) {
+                html += `<p class="text-xs text-slate-500 italic py-2">No hay obligaciones registradas para este criterio de búsqueda.</p>`;
             } else {
-                periodObs.forEach(o => {
+                filteredObs.forEach(o => {
+                    const matched = resolveMatchingClient(o.rif, o.clientName);
+                    const grpBadge = (o.group || matched?.group || '').trim();
                     html += `
                         <div class="py-2.5 flex justify-between items-start gap-3 text-xs">
                             <div>
-                                <div class="font-semibold text-slate-900">${o.clientName}</div>
-                                <div class="text-slate-700 mt-0.5">${o.taxType}</div>
-                                <div class="text-[11px] text-slate-500 mt-0.5">${o.category} · Vence ${formatDate(o.dueDate)}</div>
+                                <div class="font-semibold text-slate-900">${escapeHtmlText(o.clientName)}${grpBadge ? ` · <span class="text-blue-700 font-normal">${escapeHtmlText(grpBadge)}</span>` : ''}</div>
+                                <div class="text-slate-700 mt-0.5">${escapeHtmlText(o.taxType)}</div>
+                                <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtmlText(o.period || 'N/A')} · ${escapeHtmlText(o.category || 'N/A')} · Vence ${formatDate(o.dueDate)}</div>
                             </div>
                             <div class="text-right shrink-0 space-y-0.5">
                                 <span class="font-mono text-slate-900 font-semibold block">Bs. ${o.amountStr}</span>
-                                <span class="text-[11px] text-slate-500">${o.status}</span>
+                                <span class="text-[11px] text-slate-500">${escapeHtmlText(o.status || 'Por pagar')}</span>
                             </div>
                         </div>
                     `;
@@ -2303,7 +2669,7 @@
             html += `
                     </div>
                     <div class="flex justify-between items-center text-slate-900 font-bold text-sm pt-2 border-t border-slate-200">
-                        <span class="text-slate-700 font-semibold">Total del periodo</span>
+                        <span class="text-slate-700 font-semibold">Total del periodo consultado</span>
                         <span class="font-mono text-base text-slate-900">Bs. ${formatCurrency(totalPeriod)}</span>
                     </div>
                 </div>
@@ -2706,6 +3072,8 @@
         }
 
         function renderAll() {
+            populatePeriodSelectors();
+
             const today = new Date();
             today.setHours(0,0,0,0);
             const limitDate = new Date(today);
@@ -3038,6 +3406,7 @@
 
             renderClientsList();
             renderParafiscalesTab();
+            handlePeriodQuery();
 
             const queryClientOptions = '<option value="">-- Seleccionar empresa --</option>' + clients.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
             const queryClientEl = document.getElementById('query-client');
