@@ -159,7 +159,7 @@
                                 <span id="menu-parafiscales-badge" class="text-[11px] bg-slate-900 text-slate-200 border border-slate-700 px-2.5 py-0.5 rounded-full font-mono font-medium">0 reg.</span>
                             </div>
                             <div class="text-sm font-semibold text-white">Consulta Parafiscales</div>
-                            <p class="text-xs text-slate-400 leading-relaxed">Consulta rápida de CLAD, FONACIT, INCES, RPVH y SSO por empresa, grupo o estado.</p>
+                            <p class="text-xs text-slate-400 leading-relaxed">Consulta rápida de SSO/IVSS, RPVH, INCES, CLAD y FONACIT por empresa o grupo.</p>
                         </button>
 
                         <button onclick="switchTab('periods')" class="text-left bg-slate-950/70 hover:bg-slate-800/80 border border-slate-800 hover:border-slate-600 p-5 rounded-2xl transition group space-y-2">
@@ -185,7 +185,10 @@
                 <!-- 1. DASHBOARD / REGISTRO -->
                 <div id="tab-dashboard" class="hidden grid-cols-1 lg:grid-cols-3 gap-6">
                     <div class="bg-slate-950/70 p-5 rounded-2xl border border-slate-800 h-fit">
-                        <h3 id="obligation-form-title" class="text-sm font-semibold mb-4 text-white border-b border-slate-800 pb-2.5">Registrar Obligación</h3>
+                        <div class="flex items-center justify-between gap-2 mb-4 border-b border-slate-800 pb-2.5">
+                            <h3 id="obligation-form-title" class="text-sm font-semibold text-white">Registrar Obligación</h3>
+                            <span id="keep-client-counter" class="hidden text-[10px] font-mono bg-blue-950/80 text-blue-300 border border-blue-500/40 px-2 py-0.5 rounded-full">0 cargados</span>
+                        </div>
                         <form onsubmit="saveObligation(event)" class="space-y-3 text-sm">
                             <input type="hidden" id="obligation-edit-id" />
                             <input type="hidden" id="ob-calendar-key" />
@@ -199,6 +202,12 @@
                                 <div id="client-suggestions" class="hidden mt-1.5 bg-slate-900 border border-slate-700 rounded-xl overflow-hidden divide-y divide-slate-800 max-h-44 overflow-y-auto shadow-lg"></div>
                                 <div id="ob-taxpayer-badge" class="mt-1.5 text-[11px] text-slate-400">Tipo de contribuyente: <span class="text-slate-200 font-medium">SPNE - Sujeto Pasivo No Especial</span></div>
                             </div>
+
+                            <label class="flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 cursor-pointer select-none">
+                                <span class="text-xs text-slate-200 font-medium">Mantener cliente para cargar otro impuesto</span>
+                                <input type="checkbox" id="ob-keep-client" onchange="handleKeepClientToggle()" class="rounded border-slate-600 bg-slate-800 text-blue-600 focus:ring-blue-500 w-4 h-4" />
+                            </label>
+
                             <div>
                                 <label class="text-xs font-medium text-slate-300 mb-1 block">Categoría</label>
                                 <select id="ob-category" onchange="updateTaxOptions()" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white text-xs font-medium focus:border-blue-500 focus:outline-none transition">
@@ -250,7 +259,7 @@
                             </div>
                             <div class="flex gap-2 pt-2">
                                 <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-medium py-2.5 rounded-xl transition text-xs">Guardar obligación</button>
-                                <button type="button" onclick="resetObligationForm()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3.5 py-2.5 rounded-xl text-xs font-medium transition">Cancelar</button>
+                                <button type="button" onclick="resetObligationForm(true)" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3.5 py-2.5 rounded-xl text-xs font-medium transition">Limpiar todo</button>
                             </div>
                         </form>
                     </div>
@@ -364,11 +373,11 @@
                             <label class="text-xs font-medium text-slate-300 mb-1 block">Tributo parafiscal</label>
                             <select id="pf-filter-tax" onchange="renderParafiscalesTab()" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white text-xs font-medium focus:border-blue-500 focus:outline-none transition">
                                 <option value="">Todos los parafiscales</option>
+                                <option value="SSO">SSO / IVSS - Seguro Social Obligatorio</option>
+                                <option value="RPVH">RPVH - Vivienda y Hábitat</option>
+                                <option value="INCES">INCES</option>
                                 <option value="CLAD">CLAD - Contribución Ley Anti Drogas</option>
                                 <option value="FONACIT">FONACIT</option>
-                                <option value="INCES">INCES</option>
-                                <option value="RPVH">RPVH - Vivienda y Hábitat</option>
-                                <option value="SSO">SSO - Seguro Social Obligatorio</option>
                             </select>
                         </div>
                         <div>
@@ -587,7 +596,7 @@
             groups: { title: "Verificar Grupos", subtitle: "Administración y consulta de grupos corporativos" },
             directory: { title: "Directorio de Clientes", subtitle: "Registro y edición de clientes, RIF, tipo de contribuyente y correo" },
             consult: { title: "Recibos y Consultas", subtitle: "Consulta por grupo o empresa y descarga de recibos PNG" },
-            parafiscales: { title: "Consulta Parafiscales", subtitle: "Vista rápida de CLAD, FONACIT, INCES, RPVH y SSO" },
+            parafiscales: { title: "Consulta Parafiscales", subtitle: "Vista rápida de SSO/IVSS, RPVH, INCES, CLAD y FONACIT" },
             periods: { title: "Filtro por Periodo / Mes", subtitle: "Revisión de compromisos agrupados por mes" },
             alerts: { title: "Alertas y Vencimientos", subtitle: "Prioridad 1: obligaciones por declarar · Prioridad 2: vencimientos" }
         };
@@ -606,6 +615,16 @@
             "Contribución a las Pensiones"
         ];
 
+        const parafiscalesPriority = [
+            "SSO / IVSS - Seguro Social Obligatorio",
+            "RPVH - Régimen Prestacional de Vivienda y Hábitat",
+            "INCES - Instituto Nacional de Capacitación y Educación Socialista"
+        ];
+        const parafiscalesAlphabetical = [
+            "CLAD - Contribución Ley Anti Drogas",
+            "FONACIT - Fondo Nacional de Ciencia, Tecnología e Innovación"
+        ].sort((a, b) => a.localeCompare(b, 'es'));
+
         const taxCatalog = {
             "ISLR (Anual)": [
                 "ISLR - Declaración Definitiva Anual",
@@ -620,11 +639,8 @@
                 "Tasa por Renovación de Licencia"
             ],
             "Parafiscales": [
-                "CLAD - Contribución Ley Anti Drogas",
-                "FONACIT - Fondo Nacional de Ciencia, Tecnología e Innovación",
-                "INCES - Instituto Nacional de Capacitación y Educación Socialista",
-                "RPVH - Régimen Prestacional de Vivienda y Hábitat",
-                "SSO - Seguro Social Obligatorio"
+                ...parafiscalesPriority,
+                ...parafiscalesAlphabetical
             ]
         };
 
@@ -637,6 +653,28 @@
         let activeTab = 'menu';
         let hasPendingPayments = false;
         let priorityBlocksCollapsed = { p1: false, p2: false };
+        let batchClientCount = 0;
+
+        function updateBatchClientBadge() {
+            const badge = document.getElementById('keep-client-counter');
+            const keepCheckbox = document.getElementById('ob-keep-client');
+            if (!badge) return;
+            const isKeeping = Boolean(keepCheckbox?.checked);
+            if (isKeeping && batchClientCount > 0) {
+                badge.textContent = `${batchClientCount} cargados`;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function handleKeepClientToggle() {
+            const keepCheckbox = document.getElementById('ob-keep-client');
+            if (!keepCheckbox?.checked) {
+                batchClientCount = 0;
+            }
+            updateBatchClientBadge();
+        }
 
         function togglePriorityBlock(blockKey) {
             if (blockKey !== 'p1' && blockKey !== 'p2') return;
@@ -694,7 +732,7 @@
             const tax = String(item?.taxType || '').toUpperCase();
             return (
                 cat.includes('parafiscal') ||
-                ['CLAD', 'FONACIT', 'INCES', 'RPVH', 'SSO'].some(code => tax.includes(code))
+                ['CLAD', 'FONACIT', 'INCES', 'RPVH', 'SSO', 'IVSS'].some(code => tax.includes(code))
             );
         }
 
@@ -1448,10 +1486,11 @@
                     : encodedReminder;
                 if (!rem) return;
                 switchTab('dashboard');
-                resetObligationForm();
+                resetObligationForm(true);
                 document.getElementById('ob-calendar-key').value = rem.calendarKey || '';
                 document.getElementById('ob-rif').value = rem.rif || '';
                 document.getElementById('ob-client').value = rem.clientName || '';
+                hideClientSuggestions();
                 document.getElementById('ob-category').value = rem.category || 'Impuestos Nacionales (SENIAT)';
                 updateTaxOptions(rem.taxType || '');
                 document.getElementById('ob-period').value = rem.period || 'Noviembre 2026';
@@ -1495,6 +1534,8 @@
                 ? toIsoDateLocal(addBusinessDays(new Date(todayIso + 'T00:00:00'), RPVH_BUSINESS_DAYS))
                 : selectedDueDate;
 
+            const keepClientAfterSave = !editId && Boolean(document.getElementById('ob-keep-client')?.checked);
+
             if (editId) {
                 obligations = obligations.map(o => o.id == editId ? {
                     ...o,
@@ -1527,9 +1568,25 @@
                     status: document.getElementById('ob-status').value
                 };
                 obligations.unshift(newOb);
+                if (keepClientAfterSave) {
+                    batchClientCount += 1;
+                }
             }
             saveData();
-            resetObligationForm();
+
+            if (keepClientAfterSave) {
+                document.getElementById('obligation-edit-id').value = '';
+                document.getElementById('ob-calendar-key').value = '';
+                document.getElementById('ob-rif').value = finalRif;
+                document.getElementById('ob-client').value = finalClientName;
+                document.getElementById('ob-amount').value = '';
+                document.getElementById('obligation-form-title').innerText = 'Registrar Obligación';
+                updateTaxOptions();
+                updateBatchClientBadge();
+                document.getElementById('ob-tax').focus();
+            } else {
+                resetObligationForm(true);
+            }
         }
 
         function editObligation(id) {
@@ -1550,6 +1607,7 @@
                 document.getElementById('ob-status').value = o.status || 'Por pagar';
                 
                 document.getElementById('obligation-form-title').innerText = 'Editar Obligación';
+                updateBatchClientBadge();
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             }
         }
@@ -1589,15 +1647,21 @@
             saveData();
         }
 
-        function resetObligationForm() {
+        function resetObligationForm(clearKeepClient = false) {
             document.getElementById('obligation-edit-id').value = '';
             document.getElementById('ob-calendar-key').value = '';
             document.getElementById('ob-rif').value = '';
             document.getElementById('ob-client').value = '';
             hideClientSuggestions();
             document.getElementById('ob-amount').value = '';
+            if (clearKeepClient) {
+                const keepEl = document.getElementById('ob-keep-client');
+                if (keepEl) keepEl.checked = false;
+                batchClientCount = 0;
+            }
             document.getElementById('obligation-form-title').innerText = 'Registrar Obligación';
             updateTaxOptions();
+            updateBatchClientBadge();
         }
 
         function deleteObligation(id) {
@@ -1784,6 +1848,21 @@
             return Boolean(cName && oName && cName === oName);
         }
 
+        function getParafiscalSortRank(taxName) {
+            const upper = String(taxName || '').toUpperCase();
+            if (upper.includes('SSO') || upper.includes('IVSS')) return 1;
+            if (upper.includes('RPVH')) return 2;
+            if (upper.includes('INCES')) return 3;
+            return 100;
+        }
+
+        function compareParafiscalNames(a, b) {
+            const rankA = getParafiscalSortRank(a);
+            const rankB = getParafiscalSortRank(b);
+            if (rankA !== rankB) return rankA - rankB;
+            return String(a || '').localeCompare(String(b || ''), 'es');
+        }
+
         function renderParafiscalesTab() {
             const container = document.getElementById('parafiscales-results');
             if (!container) return;
@@ -1853,6 +1932,8 @@
                 totalsByTax[t] = (totalsByTax[t] || 0) + parseToNumber(o.amountStr);
             });
 
+            const sortedTaxEntries = Object.entries(totalsByTax).sort((a, b) => compareParafiscalNames(a[0], b[0]));
+
             const missingListItemsHtml = missingClients.length === 0
                 ? `<div class="text-xs text-emerald-300 py-1">Todos los clientes registrados tienen entrada parafiscal.</div>`
                 : missingClients.map(c => `
@@ -1887,9 +1968,9 @@
                 </div>
             `;
 
-            const summaryCardsHtml = Object.keys(totalsByTax).length > 0
+            const summaryCardsHtml = sortedTaxEntries.length > 0
                 ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">` +
-                    Object.entries(totalsByTax).map(([tName, sum]) => `
+                    sortedTaxEntries.map(([tName, sum]) => `
                         <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5 flex justify-between items-center gap-2">
                             <span class="text-xs font-medium text-slate-300 truncate">${tName}</span>
                             <span class="font-mono text-xs font-bold text-white shrink-0">Bs. ${formatCurrency(sum)}</span>
