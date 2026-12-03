@@ -421,10 +421,15 @@
 
                 <!-- 6. PESTAÑA DE ALERTAS Y VENCIDOS -->
                 <div id="tab-alerts" class="hidden bg-slate-950/70 p-6 rounded-2xl border border-slate-800 space-y-6">
-                    <div class="border-b border-slate-800 pb-3 flex justify-between items-center">
+                    <div class="border-b border-slate-800 pb-3 flex flex-wrap justify-between items-center gap-2">
                         <div>
                             <h3 class="text-base font-bold text-white">Vencimientos y alertas</h3>
                             <p class="text-xs text-slate-400 mt-0.5">Prioridad 1: obligaciones por declarar · Prioridad 2: vencidas o por vencer</p>
+                        </div>
+                        <div id="alerts-header-counts" class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
+                            <span id="alerts-total-count-badge" class="bg-slate-900 text-white border border-slate-700 px-2.5 py-1 rounded-full font-semibold">Total: 0 alerta(s)</span>
+                            <span id="alerts-p1-count-badge" class="bg-amber-950/50 text-amber-300 border border-amber-500/40 px-2.5 py-1 rounded-full">Por declarar: 0</span>
+                            <span id="alerts-p2-count-badge" class="bg-slate-900 text-slate-300 border border-slate-700 px-2.5 py-1 rounded-full">Vencidas/Por vencer: 0</span>
                         </div>
                     </div>
                     <div id="calendar-reminders-results" class="space-y-2"></div>
@@ -2413,17 +2418,13 @@
             return 3;
         }
 
-        function renderPendingCompanyDropdowns(pendingList) {
+        function renderPendingCompanyDropdowns(alertList) {
             const container = document.getElementById('pending-company-dropdowns');
             if (!container) return;
 
-            if (!pendingList || pendingList.length === 0) {
-                container.innerHTML = '';
-                return;
-            }
-
+            const list = Array.isArray(alertList) ? alertList : [];
             const byCompany = new Map();
-            pendingList.forEach(ob => {
+            list.forEach(ob => {
                 const compName = (ob.clientName || 'Empresa sin nombre').trim();
                 if (!byCompany.has(compName)) {
                     byCompany.set(compName, []);
@@ -2437,6 +2438,16 @@
                 if (rankA !== rankB) return rankA - rankB;
                 return a[0].localeCompare(b[0]);
             });
+
+            if (sortedCompanies.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3.5 flex flex-wrap justify-between items-center gap-2 text-xs">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Prioridad 2 · Obligaciones registradas vencidas o por vencer</span>
+                        <span class="text-[11px] font-mono text-slate-400">0 empresa(s) · 0 alerta(s)</span>
+                    </div>
+                `;
+                return;
+            }
 
             const rowsHtml = sortedCompanies.map(([compName, items], idx) => {
                 const sortedItems = [...items].sort((x, y) => {
@@ -2479,8 +2490,8 @@
             container.innerHTML = `
                 <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3.5 space-y-2">
                     <div class="flex justify-between items-center px-1">
-                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Prioridad 2 · Obligaciones registradas por pagar / vencer</span>
-                        <span class="text-[11px] font-mono text-slate-400">${sortedCompanies.length} empresa(s) · ${pendingList.length} pendiente(s)</span>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Prioridad 2 · Obligaciones registradas vencidas o por vencer</span>
+                        <span class="text-[11px] font-mono text-slate-400">${sortedCompanies.length} empresa(s) · ${list.length} alerta(s)</span>
                     </div>
                     <div class="space-y-1.5">
                         ${rowsHtml}
@@ -2555,11 +2566,17 @@
             const clientsBadge = document.getElementById('menu-clients-badge');
             const parafiscalesBadge = document.getElementById('menu-parafiscales-badge');
             const alertsBadge = document.getElementById('menu-alerts-badge');
+            const totalAlertsBadge = document.getElementById('alerts-total-count-badge');
+            const p1AlertsBadge = document.getElementById('alerts-p1-count-badge');
+            const p2AlertsBadge = document.getElementById('alerts-p2-count-badge');
             if (pendingBadge) pendingBadge.textContent = `${pendingObs.length} pendiente(s)`;
             if (groupsBadge) groupsBadge.textContent = `${groups.length} grupo(s)`;
             if (clientsBadge) clientsBadge.textContent = `${clients.length} cliente(s)`;
             if (parafiscalesBadge) parafiscalesBadge.textContent = `${pfPendingCount} pend.`;
             if (alertsBadge) alertsBadge.textContent = `${totalAlertCount} alerta(s)`;
+            if (totalAlertsBadge) totalAlertsBadge.textContent = `Total: ${totalAlertCount} alerta(s)`;
+            if (p1AlertsBadge) p1AlertsBadge.textContent = `Por declarar: ${calendarReminders.length}`;
+            if (p2AlertsBadge) p2AlertsBadge.textContent = `Vencidas/Por vencer: ${alertItems.length}`;
 
             const dispatchBarEl = document.getElementById('grouped-mail-dispatch-bar');
             if (dispatchBarEl) {
@@ -2665,9 +2682,7 @@
 
             const alertsResultsEl = document.getElementById('alerts-results');
             if (alertsResultsEl) {
-                if (alertItems.length === 0 && calendarReminders.length === 0) {
-                    alertsResultsEl.innerHTML = `<div class="bg-slate-900 p-4 rounded-2xl border border-slate-800 text-slate-400 text-xs italic">No hay clientes con saldos vencidos ni alertas internas pendientes en este momento.</div>`;
-                } else if (alertItems.length === 0) {
+                if (alertItems.length === 0) {
                     alertsResultsEl.innerHTML = '';
                 } else {
                     let alertsHtml = `<div class="text-xs font-bold uppercase tracking-wider text-slate-400 pt-1">Detalle ordenado por prioridad (${alertItems.length})</div>`;
