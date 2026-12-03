@@ -94,7 +94,7 @@
         </aside>
 
         <!-- ÁREA DE TRABAJO PRINCIPAL -->
-        <div class="flex-1 flex flex-col">
+        <div class="flex-1 min-w-0 flex flex-col">
             <!-- BARRA SUPERIOR DEL MÓDULO -->
             <header class="bg-slate-950/70 border-b border-slate-800 px-6 py-4 flex flex-wrap justify-between items-center gap-3">
                 <div>
@@ -112,7 +112,7 @@
             </header>
 
             <!-- CONTENEDOR DE PESTAÑAS -->
-            <main class="p-6 flex-1 bg-slate-900">
+            <main class="p-6 flex-1 min-w-0 bg-slate-900">
 
                 <!-- 0. MENÚ PRINCIPAL DE SELECCIÓN -->
                 <div id="tab-menu" class="space-y-6">
@@ -420,22 +420,27 @@
                 </div>
 
                 <!-- 6. PESTAÑA DE ALERTAS Y VENCIDOS -->
-                <div id="tab-alerts" class="hidden bg-slate-950/70 p-6 rounded-2xl border border-slate-800 space-y-6">
-                    <div class="border-b border-slate-800 pb-3 flex flex-wrap justify-between items-center gap-2">
-                        <div>
+                <div id="tab-alerts" class="hidden w-full max-w-4xl mx-auto bg-slate-950/70 p-5 sm:p-6 rounded-2xl border border-slate-800 space-y-5 overflow-hidden">
+                    <div class="border-b border-slate-800 pb-3.5 flex flex-wrap justify-between items-center gap-3">
+                        <div class="min-w-0">
                             <h3 class="text-base font-bold text-white">Vencimientos y alertas</h3>
                             <p class="text-xs text-slate-400 mt-0.5">Prioridad 1: obligaciones por declarar · Prioridad 2: vencidas o por vencer</p>
                         </div>
-                        <div id="alerts-header-counts" class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
-                            <span id="alerts-total-count-badge" class="bg-slate-900 text-white border border-slate-700 px-2.5 py-1 rounded-full font-semibold">Total: 0 alerta(s)</span>
-                            <span id="alerts-p1-count-badge" class="bg-amber-950/50 text-amber-300 border border-amber-500/40 px-2.5 py-1 rounded-full">Por declarar: 0</span>
-                            <span id="alerts-p2-count-badge" class="bg-slate-900 text-slate-300 border border-slate-700 px-2.5 py-1 rounded-full">Vencidas/Por vencer: 0</span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div id="alerts-header-counts" class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
+                                <span id="alerts-total-count-badge" class="bg-slate-900 text-white border border-slate-700 px-2.5 py-1 rounded-full font-semibold">Total: 0 alerta(s)</span>
+                                <span id="alerts-p1-count-badge" class="bg-amber-950/50 text-amber-300 border border-amber-500/40 px-2.5 py-1 rounded-full">Por declarar: 0</span>
+                                <span id="alerts-p2-count-badge" class="bg-slate-900 text-slate-300 border border-slate-700 px-2.5 py-1 rounded-full">Vencidas/Por vencer: 0</span>
+                            </div>
+                            <button type="button" id="btn-toggle-all-priority-blocks" onclick="toggleAllPriorityBlocks()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1 rounded-xl text-[11px] font-medium transition">
+                                Colapsar todo
+                            </button>
                         </div>
                     </div>
-                    <div id="calendar-reminders-results" class="space-y-2"></div>
-                    <div id="pending-company-dropdowns" class="space-y-2"></div>
-                    <div id="grouped-mail-dispatch-bar" class="space-y-2"></div>
-                    <div id="alerts-results" class="space-y-3"></div>
+                    <div id="calendar-reminders-results" class="space-y-2 min-w-0"></div>
+                    <div id="pending-company-dropdowns" class="space-y-2 min-w-0"></div>
+                    <div id="grouped-mail-dispatch-bar" class="space-y-2 min-w-0"></div>
+                    <div id="alerts-results" class="space-y-3 min-w-0"></div>
                 </div>
             </main>
         </div>
@@ -631,6 +636,27 @@
 
         let activeTab = 'menu';
         let hasPendingPayments = false;
+        let priorityBlocksCollapsed = { p1: false, p2: false };
+
+        function togglePriorityBlock(blockKey) {
+            if (blockKey !== 'p1' && blockKey !== 'p2') return;
+            priorityBlocksCollapsed[blockKey] = !priorityBlocksCollapsed[blockKey];
+            renderAll();
+        }
+
+        function toggleAllPriorityBlocks() {
+            const anyExpanded = !priorityBlocksCollapsed.p1 || !priorityBlocksCollapsed.p2;
+            priorityBlocksCollapsed.p1 = anyExpanded;
+            priorityBlocksCollapsed.p2 = anyExpanded;
+            renderAll();
+        }
+
+        function syncPriorityToggleAllLabel() {
+            const btn = document.getElementById('btn-toggle-all-priority-blocks');
+            if (!btn) return;
+            const bothCollapsed = priorityBlocksCollapsed.p1 && priorityBlocksCollapsed.p2;
+            btn.textContent = bothCollapsed ? 'Expandir todo' : 'Colapsar todo';
+        }
 
         function normalizeTaxpayerType(val) {
             if (!val) return TAXPAYER_SPNE;
@@ -2423,6 +2449,13 @@
             if (!container) return;
 
             const list = Array.isArray(alertList) ? alertList : [];
+            const isCollapsed = Boolean(priorityBlocksCollapsed.p2);
+            const toggleBtnHtml = `
+                <button type="button" onclick="togglePriorityBlock('p2')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 py-0.5 rounded-lg text-[10px] font-medium transition shrink-0">
+                    ${isCollapsed ? 'Expandir' : 'Colapsar'}
+                </button>
+            `;
+
             const byCompany = new Map();
             list.forEach(ob => {
                 const compName = (ob.clientName || 'Empresa sin nombre').trim();
@@ -2441,9 +2474,15 @@
 
             if (sortedCompanies.length === 0) {
                 container.innerHTML = `
-                    <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3.5 flex flex-wrap justify-between items-center gap-2 text-xs">
-                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Prioridad 2 · Obligaciones registradas vencidas o por vencer</span>
-                        <span class="text-[11px] font-mono text-slate-400">0 empresa(s) · 0 alerta(s)</span>
+                    <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3.5 space-y-2">
+                        <div class="flex flex-wrap justify-between items-center gap-2 text-xs">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Prioridad 2 · Obligaciones registradas vencidas o por vencer</span>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <span class="text-[11px] font-mono text-slate-400">0 empresa(s) · 0 alerta(s)</span>
+                                ${toggleBtnHtml}
+                            </div>
+                        </div>
+                        ${isCollapsed ? '' : `<p class="text-[11px] text-slate-500 px-1">Sin obligaciones vencidas ni por vencer en este momento.</p>`}
                     </div>
                 `;
                 return;
@@ -2469,12 +2508,12 @@
                 }).join('');
 
                 return `
-                    <div class="bg-slate-900 border ${hasOverdue ? 'border-amber-500/40' : 'border-slate-800'} rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
-                        <div class="min-w-0 sm:w-56 shrink-0 flex items-center justify-between sm:justify-start gap-2">
+                    <div class="bg-slate-900 border ${hasOverdue ? 'border-amber-500/40' : 'border-slate-800'} rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs min-w-0">
+                        <div class="min-w-0 sm:w-52 shrink-0 flex items-center justify-between sm:justify-start gap-2">
                             <span class="font-semibold text-white truncate" title="${escapeHtmlText(compName)}">${escapeHtmlText(compName)}</span>
                             <span class="text-[10px] ${hasOverdue ? 'bg-amber-950/60 text-amber-300 border-amber-500/40' : 'bg-slate-950 text-slate-300 border-slate-700'} border px-2 py-0.5 rounded-full font-mono shrink-0">${sortedItems.length}</span>
                         </div>
-                        <div class="flex-1 flex items-center gap-2 min-w-0">
+                        <div class="flex-1 flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0">
                             <select id="${selectId}" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-white text-xs font-medium focus:border-blue-500 focus:outline-none transition">
                                 ${optionsHtml}
                             </select>
@@ -2488,14 +2527,15 @@
             }).join('');
 
             container.innerHTML = `
-                <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3.5 space-y-2">
-                    <div class="flex justify-between items-center px-1">
+                <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3.5 space-y-2 min-w-0">
+                    <div class="flex flex-wrap justify-between items-center gap-2 px-1">
                         <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Prioridad 2 · Obligaciones registradas vencidas o por vencer</span>
-                        <span class="text-[11px] font-mono text-slate-400">${sortedCompanies.length} empresa(s) · ${list.length} alerta(s)</span>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="text-[11px] font-mono text-slate-400">${sortedCompanies.length} empresa(s) · ${list.length} alerta(s)</span>
+                            ${toggleBtnHtml}
+                        </div>
                     </div>
-                    <div class="space-y-1.5">
-                        ${rowsHtml}
-                    </div>
+                    ${isCollapsed ? '' : `<div class="space-y-1.5">${rowsHtml}</div>`}
                 </div>
             `;
         }
@@ -2557,6 +2597,7 @@
             });
 
             renderPendingCompanyDropdowns(alertItems);
+            syncPriorityToggleAllLabel();
 
             const totalAlertCount = alertItems.length + calendarReminders.length;
             const pfPendingCount = obligations.filter(o => isParafiscalObligation(o) && o.status !== 'Pagado').length;
@@ -2607,8 +2648,28 @@
             const calRemindersEl = document.getElementById('calendar-reminders-results');
             if (calRemindersEl) {
                 calendarRemindersCache = new Map();
+                const isP1Collapsed = Boolean(priorityBlocksCollapsed.p1);
+                const p1ToggleBtnHtml = `
+                    <button type="button" onclick="togglePriorityBlock('p1')" class="bg-slate-900 hover:bg-slate-800 text-amber-200 border border-amber-500/40 px-2.5 py-0.5 rounded-lg text-[10px] font-medium transition shrink-0">
+                        ${isP1Collapsed ? 'Expandir' : 'Colapsar'}
+                    </button>
+                `;
+
                 if (calendarReminders.length === 0) {
-                    calRemindersEl.innerHTML = '';
+                    calRemindersEl.innerHTML = `
+                        <div class="bg-amber-950/20 border border-amber-500/30 rounded-2xl p-3.5 space-y-2 min-w-0">
+                            <div class="flex flex-wrap justify-between items-center gap-2 px-1">
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                                    Prioridad 1 · Pendientes por declarar / registrar
+                                </span>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <span class="text-[11px] font-mono text-amber-300/80">0 empresa(s) · 0 por declarar</span>
+                                    ${p1ToggleBtnHtml}
+                                </div>
+                            </div>
+                            ${isP1Collapsed ? '' : `<p class="text-[11px] text-amber-200/70 px-1">Sin obligaciones pendientes por declarar en este momento.</p>`}
+                        </div>
+                    `;
                 } else {
                     const byCompanyReminders = new Map();
                     calendarReminders.forEach(rem => {
@@ -2644,15 +2705,15 @@
                         const metaText = `${firstRem.rif || 'S/N'}${firstRem.terminal !== null ? ` · T${firstRem.terminal}` : ''}${firstRem.group ? ` · ${firstRem.group}` : ''}`;
 
                         return `
-                            <div class="bg-slate-900/95 border border-amber-500/30 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
-                                <div class="min-w-0 sm:w-56 shrink-0 flex items-center justify-between sm:justify-start gap-2">
+                            <div class="bg-slate-900/95 border border-amber-500/30 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs min-w-0">
+                                <div class="min-w-0 sm:w-52 shrink-0 flex items-center justify-between sm:justify-start gap-2">
                                     <div class="min-w-0">
                                         <span class="font-semibold text-white truncate block" title="${escapeHtmlText(compName)}">${escapeHtmlText(compName)}</span>
                                         <span class="text-[10px] text-slate-400 font-mono truncate block">${escapeHtmlText(metaText)}</span>
                                     </div>
                                     <span class="text-[10px] bg-slate-950 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full font-mono shrink-0">${sortedItems.length}</span>
                                 </div>
-                                <div class="flex-1 flex items-center gap-2 min-w-0">
+                                <div class="flex-1 flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0">
                                     <select id="${selectId}" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-white text-xs font-medium focus:border-blue-500 focus:outline-none transition">
                                         ${optionsHtml}
                                     </select>
@@ -2665,16 +2726,17 @@
                     }).join('');
 
                     calRemindersEl.innerHTML = `
-                        <div class="bg-amber-950/25 border border-amber-500/40 rounded-2xl p-3.5 space-y-2">
-                            <div class="flex justify-between items-center px-1">
+                        <div class="bg-amber-950/25 border border-amber-500/40 rounded-2xl p-3.5 space-y-2 min-w-0">
+                            <div class="flex flex-wrap justify-between items-center gap-2 px-1">
                                 <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">
                                     Prioridad 1 · Pendientes por declarar / registrar
                                 </span>
-                                <span class="text-[11px] font-mono text-amber-300/80">${sortedCompanyReminders.length} empresa(s) · ${calendarReminders.length} por declarar</span>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <span class="text-[11px] font-mono text-amber-300/80">${sortedCompanyReminders.length} empresa(s) · ${calendarReminders.length} por declarar</span>
+                                    ${p1ToggleBtnHtml}
+                                </div>
                             </div>
-                            <div class="space-y-1.5">
-                                ${companyReminderRows}
-                            </div>
+                            ${isP1Collapsed ? '' : `<div class="space-y-1.5">${companyReminderRows}</div>`}
                         </div>
                     `;
                 }
@@ -2688,9 +2750,9 @@
                     let alertsHtml = `<div class="text-xs font-bold uppercase tracking-wider text-slate-400 pt-1">Detalle ordenado por prioridad (${alertItems.length})</div>`;
                     alertItems.forEach(item => {
                         alertsHtml += `
-                            <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800 flex justify-between items-start gap-4 text-sm">
-                                <div class="space-y-1">
-                                    <div class="font-semibold text-white">${item.clientName} · <span class="text-xs font-medium text-amber-300">${item.alertType}</span>${item.group ? ` · <span class="text-xs text-blue-300">${item.group}</span>` : ''}</div>
+                            <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800 flex flex-wrap justify-between items-start gap-4 text-sm min-w-0">
+                                <div class="space-y-1 min-w-0">
+                                    <div class="font-semibold text-white break-words">${item.clientName} · <span class="text-xs font-medium text-amber-300">${item.alertType}</span>${item.group ? ` · <span class="text-xs text-blue-300">${item.group}</span>` : ''}</div>
                                     <div class="text-slate-200 text-xs">${item.taxType}</div>
                                     <div class="text-[11px] text-slate-400">${item.period} · Vence ${formatDate(item.dueDate)} · ${item.status}${item.clientEmail ? ` · ${item.clientEmail}` : ''}</div>
                                 </div>
