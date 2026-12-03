@@ -424,12 +424,12 @@
                     <div class="border-b border-slate-800 pb-3 flex justify-between items-center">
                         <div>
                             <h3 class="text-base font-bold text-white">Vencimientos y alertas</h3>
-                            <p class="text-xs text-slate-400 mt-0.5">Recordatorios internos por declarar (SPE / DPP / ISLR / RPVH) y vencimientos</p>
+                            <p class="text-xs text-slate-400 mt-0.5">Prioridad 1: obligaciones por declarar · Prioridad 2: vencidas o por vencer</p>
                         </div>
                     </div>
+                    <div id="calendar-reminders-results" class="space-y-2"></div>
                     <div id="pending-company-dropdowns" class="space-y-2"></div>
                     <div id="grouped-mail-dispatch-bar" class="space-y-2"></div>
-                    <div id="calendar-reminders-results" class="space-y-2"></div>
                     <div id="alerts-results" class="space-y-3"></div>
                 </div>
             </main>
@@ -579,7 +579,7 @@
             consult: { title: "Recibos y Consultas", subtitle: "Consulta por grupo o empresa y descarga de recibos PNG" },
             parafiscales: { title: "Consulta Parafiscales", subtitle: "Vista rápida de CLAD, FONACIT, INCES, RPVH y SSO" },
             periods: { title: "Filtro por Periodo / Mes", subtitle: "Revisión de compromisos agrupados por mes" },
-            alerts: { title: "Alertas y Vencimientos", subtitle: "Recordatorios internos por declarar (SPE / DPP / ISLR / RPVH) y vencimientos" }
+            alerts: { title: "Alertas y Vencimientos", subtitle: "Prioridad 1: obligaciones por declarar · Prioridad 2: vencimientos" }
         };
 
         const seniatSpeTaxes = [
@@ -1284,7 +1284,10 @@
                 }
             });
 
-            return reminders.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+            return reminders.sort((a, b) => {
+                if (a.isOverdue !== b.isOverdue) return a.isOverdue ? -1 : 1;
+                return a.dueDate.localeCompare(b.dueDate);
+            });
         }
 
         function buildConsolidatedDispatchPayload(items) {
@@ -2403,6 +2406,13 @@
             link.click();
         }
 
+        function getAlertPriorityRank(alertType) {
+            const t = String(alertType || '').toLowerCase();
+            if (t.includes('vencido')) return 1;
+            if (t.includes('2 días') || t.includes('por vencer')) return 2;
+            return 3;
+        }
+
         function renderPendingCompanyDropdowns(pendingList) {
             const container = document.getElementById('pending-company-dropdowns');
             if (!container) return;
@@ -2421,21 +2431,37 @@
                 byCompany.get(compName).push(ob);
             });
 
-            const rowsHtml = Array.from(byCompany.entries()).map(([compName, items], idx) => {
+            const sortedCompanies = Array.from(byCompany.entries()).sort((a, b) => {
+                const rankA = Math.min(...a[1].map(item => getAlertPriorityRank(item.alertType)));
+                const rankB = Math.min(...b[1].map(item => getAlertPriorityRank(item.alertType)));
+                if (rankA !== rankB) return rankA - rankB;
+                return a[0].localeCompare(b[0]);
+            });
+
+            const rowsHtml = sortedCompanies.map(([compName, items], idx) => {
+                const sortedItems = [...items].sort((x, y) => {
+                    const rX = getAlertPriorityRank(x.alertType);
+                    const rY = getAlertPriorityRank(y.alertType);
+                    if (rX !== rY) return rX - rY;
+                    return String(x.dueDate || '').localeCompare(String(y.dueDate || ''));
+                });
+
                 const selectId = `alert-company-select-${idx}`;
-                const subtotal = items.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
-                const optionsHtml = items.map(o => {
+                const subtotal = sortedItems.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
+                const hasOverdue = sortedItems.some(o => getAlertPriorityRank(o.alertType) === 1);
+                const optionsHtml = sortedItems.map(o => {
                     const amountLabel = `Bs. ${o.amountStr || '0,00'}`;
                     const dueLabel = o.dueDate ? ` · Vence ${formatDate(o.dueDate)}` : '';
-                    const labelText = `${o.taxType} — ${amountLabel}${dueLabel}`;
+                    const prioTag = o.alertType ? ` [${o.alertType}]` : '';
+                    const labelText = `${o.taxType} — ${amountLabel}${dueLabel}${prioTag}`;
                     return `<option value="${o.id}">${escapeHtmlText(labelText)}</option>`;
                 }).join('');
 
                 return `
-                    <div class="bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                    <div class="bg-slate-900 border ${hasOverdue ? 'border-amber-500/40' : 'border-slate-800'} rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
                         <div class="min-w-0 sm:w-56 shrink-0 flex items-center justify-between sm:justify-start gap-2">
                             <span class="font-semibold text-white truncate" title="${escapeHtmlText(compName)}">${escapeHtmlText(compName)}</span>
-                            <span class="text-[10px] bg-slate-950 text-slate-300 border border-slate-700 px-2 py-0.5 rounded-full font-mono shrink-0">${items.length}</span>
+                            <span class="text-[10px] ${hasOverdue ? 'bg-amber-950/60 text-amber-300 border-amber-500/40' : 'bg-slate-950 text-slate-300 border-slate-700'} border px-2 py-0.5 rounded-full font-mono shrink-0">${sortedItems.length}</span>
                         </div>
                         <div class="flex-1 flex items-center gap-2 min-w-0">
                             <select id="${selectId}" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-white text-xs font-medium focus:border-blue-500 focus:outline-none transition">
@@ -2453,8 +2479,8 @@
             container.innerHTML = `
                 <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3.5 space-y-2">
                     <div class="flex justify-between items-center px-1">
-                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Obligaciones pendientes por empresa</span>
-                        <span class="text-[11px] font-mono text-slate-400">${byCompany.size} empresa(s) · ${pendingList.length} pendiente(s)</span>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Prioridad 2 · Obligaciones registradas por pagar / vencer</span>
+                        <span class="text-[11px] font-mono text-slate-400">${sortedCompanies.length} empresa(s) · ${pendingList.length} pendiente(s)</span>
                     </div>
                     <div class="space-y-1.5">
                         ${rowsHtml}
@@ -2475,7 +2501,6 @@
             const pendingObs = obligations.filter(o => o.status !== 'Pagado');
             hasPendingPayments = pendingObs.length > 0;
             updateNavTabStyles();
-            renderPendingCompanyDropdowns(pendingObs);
 
             obligations.forEach(o => {
                 if (o.status === 'Pagado') return;
@@ -2512,6 +2537,15 @@
                     }
                 }
             });
+
+            alertItems.sort((a, b) => {
+                const rA = getAlertPriorityRank(a.alertType);
+                const rB = getAlertPriorityRank(b.alertType);
+                if (rA !== rB) return rA - rB;
+                return String(a.dueDate || '').localeCompare(String(b.dueDate || ''));
+            });
+
+            renderPendingCompanyDropdowns(alertItems);
 
             const totalAlertCount = alertItems.length + calendarReminders.length;
             const pfPendingCount = obligations.filter(o => isParafiscalObligation(o) && o.status !== 'Pagado').length;
@@ -2568,9 +2602,20 @@
                         byCompanyReminders.get(compName).push(rem);
                     });
 
-                    const companyReminderRows = Array.from(byCompanyReminders.entries()).map(([compName, items], idx) => {
+                    const sortedCompanyReminders = Array.from(byCompanyReminders.entries()).sort((a, b) => {
+                        const aOver = a[1].some(r => r.isOverdue) ? 0 : 1;
+                        const bOver = b[1].some(r => r.isOverdue) ? 0 : 1;
+                        if (aOver !== bOver) return aOver - bOver;
+                        return a[0].localeCompare(b[0]);
+                    });
+
+                    const companyReminderRows = sortedCompanyReminders.map(([compName, items], idx) => {
+                        const sortedItems = [...items].sort((x, y) => {
+                            if (x.isOverdue !== y.isOverdue) return x.isOverdue ? -1 : 1;
+                            return String(x.dueDate || '').localeCompare(String(y.dueDate || ''));
+                        });
                         const selectId = `cal-reminder-select-${idx}`;
-                        const optionsHtml = items.map((rem, itemIdx) => {
+                        const optionsHtml = sortedItems.map((rem, itemIdx) => {
                             const remKey = `${idx}-${itemIdx}-${rem.calendarKey || rem.taxType}`;
                             calendarRemindersCache.set(remKey, rem);
                             const overdueTag = rem.isOverdue ? ' · VENCIDA' : '';
@@ -2578,17 +2623,17 @@
                             return `<option value="${escapeHtmlText(remKey)}">${escapeHtmlText(labelText)}</option>`;
                         }).join('');
 
-                        const firstRem = items[0];
+                        const firstRem = sortedItems[0];
                         const metaText = `${firstRem.rif || 'S/N'}${firstRem.terminal !== null ? ` · T${firstRem.terminal}` : ''}${firstRem.group ? ` · ${firstRem.group}` : ''}`;
 
                         return `
-                            <div class="bg-slate-900/95 border border-slate-800 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                            <div class="bg-slate-900/95 border border-amber-500/30 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
                                 <div class="min-w-0 sm:w-56 shrink-0 flex items-center justify-between sm:justify-start gap-2">
                                     <div class="min-w-0">
                                         <span class="font-semibold text-white truncate block" title="${escapeHtmlText(compName)}">${escapeHtmlText(compName)}</span>
                                         <span class="text-[10px] text-slate-400 font-mono truncate block">${escapeHtmlText(metaText)}</span>
                                     </div>
-                                    <span class="text-[10px] bg-slate-950 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full font-mono shrink-0">${items.length}</span>
+                                    <span class="text-[10px] bg-slate-950 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full font-mono shrink-0">${sortedItems.length}</span>
                                 </div>
                                 <div class="flex-1 flex items-center gap-2 min-w-0">
                                     <select id="${selectId}" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-white text-xs font-medium focus:border-blue-500 focus:outline-none transition">
@@ -2603,12 +2648,12 @@
                     }).join('');
 
                     calRemindersEl.innerHTML = `
-                        <div class="bg-amber-950/25 border border-amber-500/30 rounded-2xl p-3.5 space-y-2">
+                        <div class="bg-amber-950/25 border border-amber-500/40 rounded-2xl p-3.5 space-y-2">
                             <div class="flex justify-between items-center px-1">
                                 <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                                    Pendientes por registrar
+                                    Prioridad 1 · Pendientes por declarar / registrar
                                 </span>
-                                <span class="text-[11px] font-mono text-amber-300/80">${byCompanyReminders.size} empresa(s) · ${calendarReminders.length} por declarar</span>
+                                <span class="text-[11px] font-mono text-amber-300/80">${sortedCompanyReminders.length} empresa(s) · ${calendarReminders.length} por declarar</span>
                             </div>
                             <div class="space-y-1.5">
                                 ${companyReminderRows}
@@ -2625,7 +2670,7 @@
                 } else if (alertItems.length === 0) {
                     alertsResultsEl.innerHTML = '';
                 } else {
-                    let alertsHtml = `<div class="text-xs font-bold uppercase tracking-wider text-slate-400 pt-1">Obligaciones registradas vencidas o a 2 días de vencer (${alertItems.length})</div>`;
+                    let alertsHtml = `<div class="text-xs font-bold uppercase tracking-wider text-slate-400 pt-1">Detalle ordenado por prioridad (${alertItems.length})</div>`;
                     alertItems.forEach(item => {
                         alertsHtml += `
                             <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800 flex justify-between items-start gap-4 text-sm">
