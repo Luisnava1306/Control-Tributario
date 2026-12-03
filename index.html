@@ -52,10 +52,6 @@
                         <span>📝</span>
                         <span>Registrar Obligación</span>
                     </button>
-                    <button onclick="switchTab('recent')" id="btn-recent" class="w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium transition flex items-center gap-2.5 text-slate-700 hover:bg-slate-200/60 hover:text-slate-900">
-                        <span>📋</span>
-                        <span>Registros Recientes</span>
-                    </button>
                     <button onclick="switchTab('groups')" id="btn-groups" class="w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium transition flex items-center gap-2.5 text-slate-700 hover:bg-slate-200/60 hover:text-slate-900">
                         <span>🗂️</span>
                         <span>Verificar Grupos</span>
@@ -134,15 +130,6 @@
                             </div>
                             <div class="text-sm font-semibold text-slate-900">Registrar Obligación</div>
                             <p class="text-xs text-slate-500 leading-relaxed">Cargar nuevos tributos (SENIAT, ISLR anual, municipales o parafiscales).</p>
-                        </button>
-
-                        <button onclick="switchTab('recent')" class="text-left bg-slate-50/70 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 p-5 rounded-2xl transition group space-y-2">
-                            <div class="flex items-center justify-between">
-                                <span class="text-2xl">📋</span>
-                                <span id="menu-pending-badge" class="text-[11px] bg-white text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-full font-mono font-medium">0 pendiente(s)</span>
-                            </div>
-                            <div class="text-sm font-semibold text-slate-900">Registros Recientes</div>
-                            <p class="text-xs text-slate-500 leading-relaxed">Revisar obligaciones pendientes agrupadas por empresa, enviar correos o marcar pagos.</p>
                         </button>
 
                         <button onclick="switchTab('groups')" class="text-left bg-slate-50/70 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 p-5 rounded-2xl transition group space-y-2">
@@ -269,17 +256,6 @@
                             </div>
                         </form>
                     </div>
-                </div>
-
-                <!-- 1B. PESTAÑA APARTE: REGISTROS RECIENTES AGRUPADOS POR EMPRESA -->
-                <div id="tab-recent" class="hidden bg-slate-50/80 p-6 rounded-2xl border border-slate-200 space-y-4">
-                    <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-3">
-                        <h3 class="text-sm font-semibold text-slate-900">Registros recientes (Agrupados por empresa)</h3>
-                        <button type="button" onclick="switchTab('dashboard')" class="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-medium transition">
-                            + Nueva Obligación
-                        </button>
-                    </div>
-                    <div id="obligations-grouped-list" class="space-y-3"></div>
                 </div>
 
                 <!-- 2. GRUPOS -->
@@ -840,7 +816,6 @@
         const moduleMeta = {
             menu: { title: "Menú Principal", subtitle: "Seleccione la operación que desea realizar" },
             dashboard: { title: "Registrar Obligación", subtitle: "Registro de nuevas obligaciones tributarias y parafiscales" },
-            recent: { title: "Registros Recientes", subtitle: "Obligaciones pendientes agrupadas por empresa" },
             groups: { title: "Verificar Grupos", subtitle: "Administración y consulta de grupos corporativos" },
             directory: { title: "Directorio de Clientes", subtitle: "Registro y edición de clientes, RIF, tipo de contribuyente y correo" },
             consult: { title: "Recibos y Consultas", subtitle: "Consulta por grupo o empresa y descarga de recibos PNG" },
@@ -1193,48 +1168,6 @@
             window.location.href = url;
         }
 
-        function sendSingleObligationEmail(obligationId) {
-            const ob = obligations.find(o => o.id === obligationId);
-            if (!ob) return;
-            const matchedClient = resolveMatchingClient(ob.rif, ob.clientName);
-            const email = (matchedClient?.email || '').trim();
-            const subject = `Control Tributario - ${ob.clientName} (${ob.taxType})`;
-            const body =
-                `Cliente: ${ob.clientName}\n` +
-                `RIF: ${ob.rif || matchedClient?.rif || 'S/N'}\n` +
-                `Tributo: ${ob.taxType}\n` +
-                `Categoría: ${ob.category || 'N/A'}\n` +
-                `Periodo: ${ob.period || 'N/A'}\n` +
-                `Vencimiento: ${formatDate(ob.dueDate)}\n` +
-                `Monto: Bs. ${ob.amountStr || '0,00'}\n` +
-                `Estado: ${ob.status || 'Por pagar'}\n\n` +
-                `Saludos,\nLegal & Contable.`;
-            openMailtoLink(email, subject, body);
-        }
-
-        function sendSingleClientEmail(clientName) {
-            if (!clientName) return;
-            const clientObs = obligations.filter(o => o.clientName === clientName && o.status !== 'Pagado');
-            if (clientObs.length === 0) {
-                alert(`"${clientName}" no tiene obligaciones pendientes por enviar.`);
-                return;
-            }
-            const matchedClient = resolveMatchingClient('', clientName);
-            const email = (matchedClient?.email || '').trim();
-            const total = clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
-            const lines = clientObs.map(o =>
-                `- ${o.taxType} | Periodo: ${o.period || 'N/A'} | Vence: ${formatDate(o.dueDate)} | Bs. ${o.amountStr || '0,00'}`
-            );
-            const subject = `Control Tributario - ${clientName} (${clientObs.length} obligación(es))`;
-            const body =
-                `Cliente: ${clientName}\n` +
-                `RIF: ${matchedClient?.rif || clientObs[0]?.rif || 'S/N'}\n\n` +
-                `${lines.join('\n')}\n\n` +
-                `Total pendiente: Bs. ${formatCurrency(total)}\n\n` +
-                `Saludos,\nLegal & Contable.`;
-            openMailtoLink(email, subject, body);
-        }
-
         function updateNavTabStyles() {
             const sidebarEl = document.getElementById('sidebar-nav');
             const isMenu = activeTab === 'menu';
@@ -1247,7 +1180,7 @@
                 }
             }
 
-            ['menu', 'dashboard', 'recent', 'groups', 'directory', 'consult', 'parafiscales', 'periods', 'alerts'].forEach(t => {
+            ['menu', 'dashboard', 'groups', 'directory', 'consult', 'parafiscales', 'periods', 'alerts'].forEach(t => {
                 const btnEl = document.getElementById('btn-' + t);
                 if (!btnEl) return;
 
@@ -1279,7 +1212,7 @@
 
         function switchTab(tab) {
             activeTab = tab;
-            ['menu', 'dashboard', 'recent', 'groups', 'directory', 'consult', 'parafiscales', 'periods', 'alerts'].forEach(t => {
+            ['menu', 'dashboard', 'groups', 'directory', 'consult', 'parafiscales', 'periods', 'alerts'].forEach(t => {
                 const tabEl = document.getElementById('tab-' + t);
                 if (tabEl) tabEl.classList.add('hidden');
             });
@@ -1874,30 +1807,6 @@
             markAsPaid(Number(selectEl.value));
         }
 
-        function markAllClientObligationsAsPaid(clientName) {
-            if (!clientName) return;
-            const pendingCount = obligations.filter(
-                o => o.clientName === clientName && o.status !== 'Pagado'
-            ).length;
-
-            if (pendingCount === 0) {
-                alert(`"${clientName}" no tiene obligaciones pendientes por pagar.`);
-                return;
-            }
-
-            if (!confirm(`¿Marcar como PAGADAS las ${pendingCount} obligación(es) pendiente(s) de "${clientName}"?`)) {
-                return;
-            }
-
-            obligations = obligations.map(o =>
-                o.clientName === clientName && o.status !== 'Pagado'
-                    ? { ...o, status: 'Pagado' }
-                    : o
-            );
-
-            saveData();
-        }
-
         function resetObligationForm(clearKeepClient = false) {
             document.getElementById('obligation-edit-id').value = '';
             document.getElementById('ob-calendar-key').value = '';
@@ -1913,13 +1822,6 @@
             document.getElementById('obligation-form-title').innerText = 'Registrar Obligación';
             updateTaxOptions();
             updateBatchClientBadge();
-        }
-
-        function deleteObligation(id) {
-            if (confirm('¿Eliminar esta obligación?')) {
-                obligations = obligations.filter(o => o.id !== id);
-                saveData();
-            }
         }
 
         function saveGroup(e) {
@@ -3154,7 +3056,6 @@
             const totalAlertCount = alertItems.length + calendarReminders.length;
             const pfPendingCount = obligations.filter(o => isParafiscalObligation(o) && o.status !== 'Pagado').length;
 
-            const pendingBadge = document.getElementById('menu-pending-badge');
             const groupsBadge = document.getElementById('menu-groups-badge');
             const clientsBadge = document.getElementById('menu-clients-badge');
             const parafiscalesBadge = document.getElementById('menu-parafiscales-badge');
@@ -3162,7 +3063,6 @@
             const totalAlertsBadge = document.getElementById('alerts-total-count-badge');
             const p1AlertsBadge = document.getElementById('alerts-p1-count-badge');
             const p2AlertsBadge = document.getElementById('alerts-p2-count-badge');
-            if (pendingBadge) pendingBadge.textContent = `${pendingObs.length} pendiente(s)`;
             if (groupsBadge) groupsBadge.textContent = `${groups.length} grupo(s)`;
             if (clientsBadge) clientsBadge.textContent = `${clients.length} cliente(s)`;
             if (parafiscalesBadge) parafiscalesBadge.textContent = `${pfPendingCount} pend.`;
@@ -3317,69 +3217,6 @@
                     });
                     alertsResultsEl.innerHTML = alertsHtml;
                 }
-            }
-
-            const groupedListEl = document.getElementById('obligations-grouped-list');
-            if(groupedListEl) {
-                const mapByClient = {};
-                obligations.forEach(item => {
-                    if (item.status !== 'Pagado') {
-                        if(!mapByClient[item.clientName]) {
-                            mapByClient[item.clientName] = [];
-                        }
-                        mapByClient[item.clientName].push(item);
-                    }
-                });
-
-                let groupHtml = '';
-                for(const [clientName, items] of Object.entries(mapByClient)) {
-                    const clientSubtotal = items.reduce((acc, item) => acc + parseToNumber(item.amountStr), 0);
-                    const safeClientAttr = encodeURIComponent(clientName);
-                    groupHtml += `
-                        <details class="bg-white border border-slate-200 rounded-2xl overflow-hidden group">
-                            <summary class="p-3.5 bg-slate-50 hover:bg-slate-100 cursor-pointer flex flex-wrap justify-between items-center gap-2 text-sm font-semibold select-none">
-                                <div class="flex items-center gap-2 min-w-0">
-                                    <span class="text-slate-900 truncate">${clientName}</span>
-                                    <span class="text-[11px] bg-white text-slate-700 border border-slate-200 px-2 py-0.5 rounded-full font-mono font-medium shrink-0">${items.length}</span>
-                                </div>
-                                <div class="flex items-center gap-2 shrink-0 flex-wrap">
-                                    <button type="button" onclick="event.preventDefault(); event.stopPropagation(); sendSingleClientEmail(decodeURIComponent('${safeClientAttr}'))" class="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">
-                                        ✉️ Email cliente
-                                    </button>
-                                    <button type="button" onclick="event.preventDefault(); event.stopPropagation(); markAllClientObligationsAsPaid(decodeURIComponent('${safeClientAttr}'))" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">
-                                        Pagar todo
-                                    </button>
-                                    <span class="font-mono text-xs text-slate-800">Bs. ${formatCurrency(clientSubtotal)}</span>
-                                    <span class="text-[11px] text-slate-500 font-normal group-open:rotate-180 transition">▼</span>
-                                </div>
-                            </summary>
-                            <div class="p-3 bg-white border-t border-slate-200 space-y-2">
-                    `;
-                    items.forEach(item => {
-                        groupHtml += `
-                            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 flex flex-wrap justify-between items-start gap-3 text-xs">
-                                <div class="space-y-0.5">
-                                    <div class="text-slate-900 font-semibold">${item.taxType}</div>
-                                    <div class="text-[11px] text-slate-500">${item.period} · Vence ${formatDate(item.dueDate)} · ${item.status}</div>
-                                    <div class="pt-1">
-                                        <span class="text-slate-900 font-mono font-semibold">Bs. ${item.amountStr}</span>
-                                    </div>
-                                </div>
-                                <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
-                                    <button type="button" onclick="sendSingleObligationEmail(${item.id})" class="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">✉️ Email</button>
-                                    <button onclick="markAsPaid(${item.id})" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">Pagado</button>
-                                    <button onclick="editObligation(${item.id})" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">Editar</button>
-                                    <button onclick="deleteObligation(${item.id})" class="text-slate-500 hover:text-slate-900 px-1.5 py-1 rounded-lg text-[11px] font-medium transition">Borrar</button>
-                                </div>
-                            </div>
-                        `;
-                    });
-                    groupHtml += `
-                            </div>
-                        </details>
-                    `;
-                }
-                groupedListEl.innerHTML = groupHtml || '<p class="text-xs text-slate-500 italic">No hay registros pendientes recientes.</p>';
             }
 
             const gList = document.getElementById('groups-list');
