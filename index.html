@@ -52,6 +52,10 @@
                         <span>📝</span>
                         <span>Registrar Obligación</span>
                     </button>
+                    <button onclick="switchTab('recent')" id="btn-recent" class="w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium transition flex items-center gap-2.5 text-slate-700 hover:bg-slate-200/60 hover:text-slate-900">
+                        <span>📋</span>
+                        <span>Registros Recientes</span>
+                    </button>
                     <button onclick="switchTab('groups')" id="btn-groups" class="w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium transition flex items-center gap-2.5 text-slate-700 hover:bg-slate-200/60 hover:text-slate-900">
                         <span>🗂️</span>
                         <span>Verificar Grupos</span>
@@ -126,10 +130,19 @@
                         <button onclick="switchTab('dashboard')" class="text-left bg-slate-50/70 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 p-5 rounded-2xl transition group space-y-2">
                             <div class="flex items-center justify-between">
                                 <span class="text-2xl">📝</span>
-                                <span id="menu-pending-badge" class="text-[11px] bg-white text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-full font-mono font-medium">0 pendiente(s)</span>
+                                <span class="text-[11px] bg-white text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-full font-medium">Carga</span>
                             </div>
                             <div class="text-sm font-semibold text-slate-900">Registrar Obligación</div>
                             <p class="text-xs text-slate-500 leading-relaxed">Cargar nuevos tributos (SENIAT, ISLR anual, municipales o parafiscales).</p>
+                        </button>
+
+                        <button onclick="switchTab('recent')" class="text-left bg-slate-50/70 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 p-5 rounded-2xl transition group space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-2xl">📋</span>
+                                <span id="menu-pending-badge" class="text-[11px] bg-white text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-full font-mono font-medium">0 pendiente(s)</span>
+                            </div>
+                            <div class="text-sm font-semibold text-slate-900">Registros Recientes</div>
+                            <p class="text-xs text-slate-500 leading-relaxed">Revisar obligaciones pendientes agrupadas por empresa, enviar correos o marcar pagos.</p>
                         </button>
 
                         <button onclick="switchTab('groups')" class="text-left bg-slate-50/70 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 p-5 rounded-2xl transition group space-y-2">
@@ -188,9 +201,9 @@
                     </div>
                 </div>
 
-                <!-- 1. DASHBOARD / REGISTRO -->
-                <div id="tab-dashboard" class="hidden grid-cols-1 lg:grid-cols-3 gap-6">
-                    <div class="bg-slate-50/80 p-5 rounded-2xl border border-slate-200 h-fit">
+                <!-- 1. DASHBOARD / REGISTRO DE OBLIGACIÓN -->
+                <div id="tab-dashboard" class="hidden max-w-xl mx-auto">
+                    <div class="bg-slate-50/80 p-5 rounded-2xl border border-slate-200">
                         <div class="flex items-center justify-between gap-2 mb-4 border-b border-slate-200 pb-2.5">
                             <h3 id="obligation-form-title" class="text-sm font-semibold text-slate-900">Registrar Obligación</h3>
                             <span id="keep-client-counter" class="hidden text-[10px] font-mono bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-full">0 cargados</span>
@@ -256,12 +269,17 @@
                             </div>
                         </form>
                     </div>
+                </div>
 
-                    <!-- REGISTROS RECIENTES AGRUPADOS POR EMPRESA -->
-                    <div class="lg:col-span-2 bg-slate-50/80 p-5 rounded-2xl border border-slate-200 space-y-4">
-                        <h3 class="text-sm font-semibold mb-2 text-slate-900 border-b border-slate-200 pb-2.5">Registros recientes (Agrupados por empresa)</h3>
-                        <div id="obligations-grouped-list" class="space-y-3"></div>
+                <!-- 1B. PESTAÑA APARTE: REGISTROS RECIENTES AGRUPADOS POR EMPRESA -->
+                <div id="tab-recent" class="hidden bg-slate-50/80 p-6 rounded-2xl border border-slate-200 space-y-4">
+                    <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-3">
+                        <h3 class="text-sm font-semibold text-slate-900">Registros recientes (Agrupados por empresa)</h3>
+                        <button type="button" onclick="switchTab('dashboard')" class="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-medium transition">
+                            + Nueva Obligación
+                        </button>
                     </div>
+                    <div id="obligations-grouped-list" class="space-y-3"></div>
                 </div>
 
                 <!-- 2. GRUPOS -->
@@ -821,7 +839,8 @@
 
         const moduleMeta = {
             menu: { title: "Menú Principal", subtitle: "Seleccione la operación que desea realizar" },
-            dashboard: { title: "Registrar Obligación", subtitle: "Registro y gestión de obligaciones tributarias y parafiscales" },
+            dashboard: { title: "Registrar Obligación", subtitle: "Registro de nuevas obligaciones tributarias y parafiscales" },
+            recent: { title: "Registros Recientes", subtitle: "Obligaciones pendientes agrupadas por empresa" },
             groups: { title: "Verificar Grupos", subtitle: "Administración y consulta de grupos corporativos" },
             directory: { title: "Directorio de Clientes", subtitle: "Registro y edición de clientes, RIF, tipo de contribuyente y correo" },
             consult: { title: "Recibos y Consultas", subtitle: "Consulta por grupo o empresa y descarga de recibos PNG" },
@@ -1228,7 +1247,7 @@
                 }
             }
 
-            ['menu', 'dashboard', 'groups', 'directory', 'consult', 'parafiscales', 'periods', 'alerts'].forEach(t => {
+            ['menu', 'dashboard', 'recent', 'groups', 'directory', 'consult', 'parafiscales', 'periods', 'alerts'].forEach(t => {
                 const btnEl = document.getElementById('btn-' + t);
                 if (!btnEl) return;
 
@@ -1260,7 +1279,7 @@
 
         function switchTab(tab) {
             activeTab = tab;
-            ['menu', 'dashboard', 'groups', 'directory', 'consult', 'parafiscales', 'periods', 'alerts'].forEach(t => {
+            ['menu', 'dashboard', 'recent', 'groups', 'directory', 'consult', 'parafiscales', 'periods', 'alerts'].forEach(t => {
                 const tabEl = document.getElementById('tab-' + t);
                 if (tabEl) tabEl.classList.add('hidden');
             });
