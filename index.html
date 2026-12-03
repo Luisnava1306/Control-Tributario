@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Legal y Contable, S.C. - Control Tributario</title>
+    <title>Legal & Contable. - Control Tributario</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -29,12 +29,14 @@
         <!-- MENÚ LATERAL IZQUIERDO -->
         <aside id="sidebar-nav" class="hidden w-full md:w-64 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 flex flex-col justify-between shrink-0">
             <div>
-                <div class="p-5 border-b border-slate-200 flex items-center justify-between">
-                    <div>
-                        <div class="text-base font-bold text-slate-900 tracking-tight">Legal y Contable, S.C.</div>
-                        <div class="text-[11px] text-slate-500">Control Tributario</div>
+                <div class="p-4 border-b border-slate-200 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="brand-logo-slot shrink-0"></div>
+                        <div class="min-w-0">
+                            <div class="text-[11px] font-semibold text-slate-600 truncate">Control Tributario</div>
+                        </div>
                     </div>
-                    <span class="text-[10px] bg-white text-slate-700 border border-slate-300 px-2 py-0.5 rounded font-semibold">2026</span>
+                    <span class="text-[10px] bg-white text-slate-700 border border-slate-300 px-2 py-0.5 rounded font-semibold shrink-0">2026</span>
                 </div>
 
                 <div class="px-4 pt-4 pb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
@@ -96,10 +98,14 @@
         <!-- ÁREA DE TRABAJO PRINCIPAL -->
         <div class="flex-1 min-w-0 flex flex-col">
             <!-- BARRA SUPERIOR DEL MÓDULO -->
-            <header class="bg-slate-50/80 border-b border-slate-200 px-6 py-4 flex flex-wrap justify-between items-center gap-3">
-                <div>
-                    <h2 id="module-title" class="text-base font-bold text-slate-900">Menú Principal</h2>
-                    <p id="module-subtitle" class="text-xs text-slate-500">Seleccione la operación que desea realizar</p>
+            <header class="bg-slate-50/80 border-b border-slate-200 px-6 py-3.5 flex flex-wrap justify-between items-center gap-3">
+                <div class="flex items-center gap-4 min-w-0">
+                    <div class="brand-logo-slot shrink-0"></div>
+                    <div class="h-8 w-px bg-slate-200 hidden sm:block shrink-0"></div>
+                    <div class="min-w-0">
+                        <h2 id="module-title" class="text-base font-bold text-slate-900 truncate">Menú Principal</h2>
+                        <p id="module-subtitle" class="text-xs text-slate-500 truncate">Seleccione la operación que desea realizar</p>
+                    </div>
                 </div>
                 <div class="flex items-center gap-2">
                     <span id="home-sync-status" class="text-[11px] text-slate-700 font-medium bg-white border border-slate-200 px-3 py-1.5 rounded-xl">
@@ -458,6 +464,70 @@
     <!-- SCRIPT LÓGICO Y SINCRONIZACIÓN -->
     <script>
         const FIREBASE_URL = "https://control-tributario-e5840-default-rtdb.firebaseio.com";
+        const COMPANY_LOGO_DATA_URL = ""; // Opcional: coloca aquí una URL o data:image/... si prefieres imagen externa
+
+        function getBrandLogoSvgHtml() {
+            return `
+                <svg viewBox="0 0 212 88" class="h-10 w-auto block select-none text-slate-950" role="img" aria-label="Legal & Contable.">
+                    <text x="12" y="45" fill="currentColor" font-family="Georgia, 'Times New Roman', serif" font-size="44" font-weight="400">L</text>
+                    <text x="6" y="79" fill="currentColor" font-family="Georgia, 'Times New Roman', serif" font-size="33" font-weight="400">&amp;</text>
+                    <text x="36" y="79" fill="currentColor" font-family="Georgia, 'Times New Roman', serif" font-size="54" font-weight="400">C</text>
+                    <line x1="92" y1="6" x2="92" y2="82" stroke="currentColor" stroke-width="2.4" />
+                    <text x="103" y="38" fill="currentColor" font-family="Georgia, 'Times New Roman', serif" font-size="27" font-weight="400">Legal &amp;</text>
+                    <text x="103" y="71" fill="currentColor" font-family="Georgia, 'Times New Roman', serif" font-size="27" font-weight="400">Contable.</text>
+                </svg>
+            `;
+        }
+
+        function mountBrandLogos() {
+            document.querySelectorAll('.brand-logo-slot').forEach(slot => {
+                if (COMPANY_LOGO_DATA_URL) {
+                    slot.innerHTML = `<img src="${COMPANY_LOGO_DATA_URL}" alt="Legal & Contable." class="h-10 w-auto object-contain block" />`;
+                } else {
+                    slot.innerHTML = getBrandLogoSvgHtml();
+                }
+            });
+        }
+
+        function drawCompanyLogoOnCanvas(ctx, centerX, topY) {
+            ctx.save();
+            ctx.fillStyle = '#000000';
+            ctx.strokeStyle = '#000000';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'alphabetic';
+
+            // Proporciones fieles al logo Legal & Contable (bloque total ~228px de ancho, 84px de alto)
+            const totalW = 228;
+            const startX = centerX - totalW / 2;
+
+            // L arriba a la izquierda
+            ctx.font = '400 44px Georgia, "Times New Roman", serif';
+            ctx.fillText('L', startX + 8, topY + 42);
+
+            // & abajo a la izquierda
+            ctx.font = '400 32px Georgia, "Times New Roman", serif';
+            ctx.fillText('&', startX + 2, topY + 74);
+
+            // C grande solapada a la derecha del monograma
+            ctx.font = '400 54px Georgia, "Times New Roman", serif';
+            ctx.fillText('C', startX + 34, topY + 74);
+
+            // Línea divisoria vertical
+            const dividerX = startX + 94;
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(dividerX, topY + 4);
+            ctx.lineTo(dividerX, topY + 78);
+            ctx.stroke();
+
+            // Texto "Legal &" y "Contable."
+            const textX = dividerX + 12;
+            ctx.font = '400 27px Georgia, "Times New Roman", serif';
+            ctx.fillText('Legal &', textX, topY + 35);
+            ctx.fillText('Contable.', textX, topY + 67);
+
+            ctx.restore();
+        }
 
         const TAXPAYER_SPNE = "SPNE - Sujeto Pasivo No Especial";
         const TAXPAYER_SPE = "SPE - Sujeto Pasivo Especial";
@@ -960,7 +1030,7 @@
                 `Vencimiento: ${formatDate(ob.dueDate)}\n` +
                 `Monto: Bs. ${ob.amountStr || '0,00'}\n` +
                 `Estado: ${ob.status || 'Por pagar'}\n\n` +
-                `Saludos,\nLegal y Contable, S.C.`;
+                `Saludos,\nLegal & Contable.`;
             openMailtoLink(email, subject, body);
         }
 
@@ -983,7 +1053,7 @@
                 `RIF: ${matchedClient?.rif || clientObs[0]?.rif || 'S/N'}\n\n` +
                 `${lines.join('\n')}\n\n` +
                 `Total pendiente: Bs. ${formatCurrency(total)}\n\n` +
-                `Saludos,\nLegal y Contable, S.C.`;
+                `Saludos,\nLegal & Contable.`;
             openMailtoLink(email, subject, body);
         }
 
@@ -1431,7 +1501,7 @@
                     `Empresas incluidas (${Object.keys(byCompany).length}): ${Object.keys(byCompany).join(', ')}\n\n` +
                     `${companyBlocks.join('\n\n')}\n\n` +
                     (totalAmount > 0 ? `Total acumulado del grupo: Bs. ${formatCurrency(totalAmount)}\n\n` : '\n') +
-                    `Saludos,\nLegal y Contable, S.C.`;
+                    `Saludos,\nLegal & Contable.`;
 
                 dispatches.push({
                     isGroup: true,
@@ -1454,7 +1524,7 @@
                     `Cliente: ${entry.label}\n\n` +
                     `${lines.join('\n')}\n\n` +
                     (totalAmount > 0 ? `Total pendiente: Bs. ${formatCurrency(totalAmount)}\n\n` : '\n') +
-                    `Saludos,\nLegal y Contable, S.C.`;
+                    `Saludos,\nLegal & Contable.`;
 
                 dispatches.push({
                     isGroup: false,
@@ -2336,7 +2406,7 @@
 
             const generalCatEntries = Object.entries(generalCategoryTotals);
             const summaryBoxHeight = 82 + (generalCatEntries.length * 24);
-            const headerOffset = isGroup ? 216 : 234;
+            const headerOffset = isGroup ? 276 : 294;
 
             const canvas = document.createElement('canvas');
             canvas.width = canvasWidth;
@@ -2350,40 +2420,38 @@
             ctx.lineWidth = 3;
             ctx.strokeRect(16, 16, canvas.width - 32, canvas.height - 32);
 
-            ctx.fillStyle = '#000000';
-            ctx.font = 'bold 28px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('LEGAL Y CONTABLE, S.C.', canvas.width / 2, 64);
+            drawCompanyLogoOnCanvas(ctx, canvas.width / 2, 26);
 
             ctx.fillStyle = '#000000';
             ctx.font = '14px sans-serif';
-            ctx.fillText('Control Tributario y Parafiscal - Detalle de Conceptos por Categoría', canvas.width / 2, 90);
+            ctx.textAlign = 'center';
+            ctx.fillText('Control Tributario y Parafiscal - Detalle de Conceptos por Categoría', canvas.width / 2, 128);
 
             ctx.strokeStyle = '#111827';
             ctx.lineWidth = 1.5;
             ctx.beginPath();
-            ctx.moveTo(marginX, 110);
-            ctx.lineTo(canvas.width - marginX, 110);
+            ctx.moveTo(marginX, 146);
+            ctx.lineTo(canvas.width - marginX, 146);
             ctx.stroke();
 
             ctx.fillStyle = '#000000';
             ctx.font = 'bold 16px sans-serif';
             ctx.textAlign = 'left';
-            ctx.fillText(`${isGroup ? 'Grupo Corporativo:' : 'Cliente:'} ${name}`, marginX, 140);
+            ctx.fillText(`${isGroup ? 'Grupo Corporativo:' : 'Cliente:'} ${name}`, marginX, 180);
 
             if (!isGroup && structuredItems[0].clientRif) {
                 ctx.fillStyle = '#000000';
                 ctx.font = 'bold 14px monospace';
-                ctx.fillText(`RIF: ${structuredItems[0].clientRif}`, marginX, 162);
+                ctx.fillText(`RIF: ${structuredItems[0].clientRif}`, marginX, 202);
             }
 
             ctx.font = '13px sans-serif';
             ctx.fillStyle = '#000000';
-            ctx.fillText(`Fecha de Emisión: ${formatDate(new Date().toISOString().split('T')[0])}`, marginX, isGroup ? 164 : 184);
+            ctx.fillText(`Fecha de Emisión: ${formatDate(new Date().toISOString().split('T')[0])}`, marginX, isGroup ? 204 : 224);
 
             ctx.fillStyle = '#000000';
             ctx.font = 'bold 13px sans-serif';
-            ctx.fillText('CONCEPTOS PENDIENTES POR EMPRESA Y CATEGORÍA:', marginX, isGroup ? 196 : 214);
+            ctx.fillText('CONCEPTOS PENDIENTES POR EMPRESA Y CATEGORÍA:', marginX, isGroup ? 248 : 266);
 
             let currentRowY = headerOffset;
 
@@ -2979,6 +3047,7 @@
             }
         }
 
+        mountBrandLogos();
         updateTaxOptions();
         renderAll();
         loadFromFirebase();
