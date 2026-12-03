@@ -621,6 +621,7 @@
         let groups = JSON.parse(localStorage.getItem('lc_groups_native')) || [];
         let clients = JSON.parse(localStorage.getItem('lc_clients_native')) || [];
         let obligations = JSON.parse(localStorage.getItem('lc_obligations_native')) || [];
+        let calendarRemindersCache = new Map();
         let isInitialCloudLoaded = false;
 
         let activeTab = 'menu';
@@ -1408,7 +1409,10 @@
 
         function prefillFromCalendarReminder(encodedReminder) {
             try {
-                const rem = JSON.parse(decodeURIComponent(encodedReminder));
+                const rem = typeof encodedReminder === 'string' && encodedReminder.startsWith('%7B')
+                    ? JSON.parse(decodeURIComponent(encodedReminder))
+                    : encodedReminder;
+                if (!rem) return;
                 switchTab('dashboard');
                 resetObligationForm();
                 document.getElementById('ob-calendar-key').value = rem.calendarKey || '';
@@ -1423,6 +1427,15 @@
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             } catch (err) {
                 console.error("Error al precargar recordatorio de calendario:", err);
+            }
+        }
+
+        function registerSelectedCalendarReminder(selectId) {
+            const selectEl = document.getElementById(selectId);
+            if (!selectEl || !selectEl.value) return;
+            const rem = calendarRemindersCache.get(selectEl.value);
+            if (rem) {
+                prefillFromCalendarReminder(rem);
             }
         }
 
@@ -2542,31 +2555,63 @@
 
             const calRemindersEl = document.getElementById('calendar-reminders-results');
             if (calRemindersEl) {
+                calendarRemindersCache = new Map();
                 if (calendarReminders.length === 0) {
                     calRemindersEl.innerHTML = '';
                 } else {
-                    const singleLineRows = calendarReminders.map(rem => {
-                        const encoded = encodeURIComponent(JSON.stringify(rem));
-                        const overdueTag = rem.isOverdue ? ' · VENCIDA' : '';
-                        const groupPart = rem.group ? ` · ${rem.group}` : '';
-                        const summaryLine = `${rem.clientName} (${rem.rif || 'S/N'} · T${rem.terminal})${groupPart} — ${rem.taxType} — ${rem.tramoLabel} — Vence ${formatDate(rem.dueDate)}${overdueTag}`;
+                    const byCompanyReminders = new Map();
+                    calendarReminders.forEach(rem => {
+                        const compName = (rem.clientName || 'Empresa sin nombre').trim();
+                        if (!byCompanyReminders.has(compName)) {
+                            byCompanyReminders.set(compName, []);
+                        }
+                        byCompanyReminders.get(compName).push(rem);
+                    });
+
+                    const companyReminderRows = Array.from(byCompanyReminders.entries()).map(([compName, items], idx) => {
+                        const selectId = `cal-reminder-select-${idx}`;
+                        const optionsHtml = items.map((rem, itemIdx) => {
+                            const remKey = `${idx}-${itemIdx}-${rem.calendarKey || rem.taxType}`;
+                            calendarRemindersCache.set(remKey, rem);
+                            const overdueTag = rem.isOverdue ? ' · VENCIDA' : '';
+                            const labelText = `${rem.taxType} — ${rem.tramoLabel} — Vence ${formatDate(rem.dueDate)}${overdueTag}`;
+                            return `<option value="${escapeHtmlText(remKey)}">${escapeHtmlText(labelText)}</option>`;
+                        }).join('');
+
+                        const firstRem = items[0];
+                        const metaText = `${firstRem.rif || 'S/N'}${firstRem.terminal !== null ? ` · T${firstRem.terminal}` : ''}${firstRem.group ? ` · ${firstRem.group}` : ''}`;
+
                         return `
-                            <div class="bg-slate-900/95 px-3 py-2 rounded-xl border border-slate-800 flex items-center justify-between gap-3 text-xs whitespace-nowrap overflow-x-auto">
-                                <span class="text-slate-100 font-medium truncate">${escapeHtmlText(summaryLine)}</span>
-                                <button type="button" onclick="prefillFromCalendarReminder('${encoded}')" class="bg-blue-600 hover:bg-blue-500 text-white px-2.5 py-1 rounded-lg text-[11px] font-medium transition shrink-0">
-                                    Registrar
-                                </button>
+                            <div class="bg-slate-900/95 border border-slate-800 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                                <div class="min-w-0 sm:w-56 shrink-0 flex items-center justify-between sm:justify-start gap-2">
+                                    <div class="min-w-0">
+                                        <span class="font-semibold text-white truncate block" title="${escapeHtmlText(compName)}">${escapeHtmlText(compName)}</span>
+                                        <span class="text-[10px] text-slate-400 font-mono truncate block">${escapeHtmlText(metaText)}</span>
+                                    </div>
+                                    <span class="text-[10px] bg-slate-950 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full font-mono shrink-0">${items.length}</span>
+                                </div>
+                                <div class="flex-1 flex items-center gap-2 min-w-0">
+                                    <select id="${selectId}" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-white text-xs font-medium focus:border-blue-500 focus:outline-none transition">
+                                        ${optionsHtml}
+                                    </select>
+                                    <button type="button" onclick="registerSelectedCalendarReminder('${selectId}')" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-xl text-xs font-medium transition shrink-0">
+                                        Registrar
+                                    </button>
+                                </div>
                             </div>
                         `;
                     }).join('');
 
                     calRemindersEl.innerHTML = `
-                        <div class="bg-amber-950/25 border border-amber-500/30 rounded-2xl p-3 space-y-1.5">
-                            <div class="text-[11px] font-bold uppercase tracking-wider text-amber-300 px-1">
-                                Pendientes por registrar (${calendarReminders.length})
+                        <div class="bg-amber-950/25 border border-amber-500/30 rounded-2xl p-3.5 space-y-2">
+                            <div class="flex justify-between items-center px-1">
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                                    Pendientes por registrar
+                                </span>
+                                <span class="text-[11px] font-mono text-amber-300/80">${byCompanyReminders.size} empresa(s) · ${calendarReminders.length} por declarar</span>
                             </div>
                             <div class="space-y-1.5">
-                                ${singleLineRows}
+                                ${companyReminderRows}
                             </div>
                         </div>
                     `;
