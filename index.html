@@ -2027,7 +2027,9 @@
             const container = document.getElementById('query-results');
             if (!groupName) { container.innerHTML = ''; return; }
 
-            const groupClients = clients.filter(c => c.group === groupName);
+            const groupClients = clients
+                .filter(c => c.group === groupName)
+                .filter(c => obligations.some(o => o.clientName === c.name && o.status !== 'Pagado'));
             let groupGrandTotal = 0;
             const groupCatTotals = {};
 
@@ -2048,6 +2050,10 @@
                     </div>
             `;
 
+            if (groupClients.length === 0) {
+                html += `<div class="bg-slate-900 p-4 rounded-2xl border border-slate-800 text-slate-400 italic text-xs">No hay empresas con obligaciones pendientes en este grupo</div>`;
+            }
+
             groupClients.forEach(client => {
                 const clientObs = obligations.filter(o => o.clientName === client.name && o.status !== 'Pagado');
                 const clientTotal = clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
@@ -2063,28 +2069,24 @@
                             </div>
                         </div>
                 `;
-                if (clientObs.length === 0) {
-                    html += `<div class="text-slate-400 italic text-xs">Sin obligaciones pendientes</div>`;
-                } else {
-                    for (const [catName, catData] of Object.entries(byCat)) {
-                        html += `<div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 space-y-1.5">
-                            <div class="flex justify-between items-center text-[11px] font-semibold text-slate-300">
-                                <span>${catName}</span>
-                                <span class="font-mono text-slate-200">Bs. ${formatCurrency(catData.subtotal)}</span>
-                            </div>`;
-                        catData.items.forEach(o => {
-                            html += `
-                                <div class="flex justify-between items-start gap-2 text-slate-300 text-xs pt-1 border-t border-slate-800/80">
-                                    <div>
-                                        <span class="font-medium text-white">${o.taxType}</span>
-                                        <span class="block text-[11px] text-slate-400">${o.period} · Vence ${formatDate(o.dueDate)}</span>
-                                    </div>
-                                    <span class="font-mono text-white font-semibold shrink-0">Bs. ${o.amountStr}</span>
+                for (const [catName, catData] of Object.entries(byCat)) {
+                    html += `<div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800 space-y-1.5">
+                        <div class="flex justify-between items-center text-[11px] font-semibold text-slate-300">
+                            <span>${catName}</span>
+                            <span class="font-mono text-slate-200">Bs. ${formatCurrency(catData.subtotal)}</span>
+                        </div>`;
+                    catData.items.forEach(o => {
+                        html += `
+                            <div class="flex justify-between items-start gap-2 text-slate-300 text-xs pt-1 border-t border-slate-800/80">
+                                <div>
+                                    <span class="font-medium text-white">${o.taxType}</span>
+                                    <span class="block text-[11px] text-slate-400">${o.period} · Vence ${formatDate(o.dueDate)}</span>
                                 </div>
-                            `;
-                        });
-                        html += `</div>`;
-                    }
+                                <span class="font-mono text-white font-semibold shrink-0">Bs. ${o.amountStr}</span>
+                            </div>
+                        `;
+                    });
+                    html += `</div>`;
                 }
                 html += `</div>`;
             });
@@ -2191,6 +2193,8 @@
                 const groupClients = clients.filter(c => c.group === name);
                 groupClients.forEach(client => {
                     const clientObs = obligations.filter(o => o.clientName === client.name && o.status !== 'Pagado');
+                    if (clientObs.length === 0) return;
+
                     const clientSubtotal = clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
                     total += clientSubtotal;
 
@@ -2204,7 +2208,7 @@
                         clientName: client.name,
                         clientRif: client.rif || 'J-S/N',
                         categories: categoriesArr,
-                        hasObligations: clientObs.length > 0,
+                        hasObligations: true,
                         subtotal: clientSubtotal
                     });
                 });
@@ -2236,10 +2240,14 @@
 
             let rowsHeight = 0;
             if (isGroup) {
-                for (let i = 0; i < structuredItems.length; i += 2) {
-                    const hLeft = computeCompanyCardHeight(structuredItems[i]);
-                    const hRight = (i + 1 < structuredItems.length) ? computeCompanyCardHeight(structuredItems[i + 1]) : 0;
-                    rowsHeight += Math.max(hLeft, hRight) + 20;
+                if (structuredItems.length === 0) {
+                    rowsHeight = 68;
+                } else {
+                    for (let i = 0; i < structuredItems.length; i += 2) {
+                        const hLeft = computeCompanyCardHeight(structuredItems[i]);
+                        const hRight = (i + 1 < structuredItems.length) ? computeCompanyCardHeight(structuredItems[i + 1]) : 0;
+                        rowsHeight += Math.max(hLeft, hRight) + 20;
+                    }
                 }
             } else {
                 rowsHeight = computeCompanyCardHeight(structuredItems[0]) + 16;
@@ -2365,19 +2373,27 @@
             };
 
             if (isGroup) {
-                for (let i = 0; i < structuredItems.length; i += 2) {
-                    const leftItem = structuredItems[i];
-                    const rightItem = (i + 1 < structuredItems.length) ? structuredItems[i + 1] : null;
-                    const hLeft = computeCompanyCardHeight(leftItem);
-                    const hRight = rightItem ? computeCompanyCardHeight(rightItem) : 0;
-                    const rowH = Math.max(hLeft, hRight);
+                if (structuredItems.length === 0) {
+                    ctx.fillStyle = '#000000';
+                    ctx.font = 'italic 14px sans-serif';
+                    ctx.textAlign = 'left';
+                    ctx.fillText('No hay empresas con obligaciones pendientes en este grupo.', marginX, currentRowY + 26);
+                    currentRowY += 68;
+                } else {
+                    for (let i = 0; i < structuredItems.length; i += 2) {
+                        const leftItem = structuredItems[i];
+                        const rightItem = (i + 1 < structuredItems.length) ? structuredItems[i + 1] : null;
+                        const hLeft = computeCompanyCardHeight(leftItem);
+                        const hRight = rightItem ? computeCompanyCardHeight(rightItem) : 0;
+                        const rowH = Math.max(hLeft, hRight);
 
-                    drawCompanyCard(leftItem, marginX, currentRowY, colWidth, rowH);
-                    if (rightItem) {
-                        drawCompanyCard(rightItem, marginX + colWidth + colGap, currentRowY, colWidth, rowH);
+                        drawCompanyCard(leftItem, marginX, currentRowY, colWidth, rowH);
+                        if (rightItem) {
+                            drawCompanyCard(rightItem, marginX + colWidth + colGap, currentRowY, colWidth, rowH);
+                        }
+
+                        currentRowY += rowH + 20;
                     }
-
-                    currentRowY += rowH + 20;
                 }
             } else {
                 const singleItem = structuredItems[0];
