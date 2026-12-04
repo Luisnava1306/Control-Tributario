@@ -2535,10 +2535,7 @@
             ctx.textAlign = 'left';
 
             const fileSlug = `${periodLabel}_${groupText}_${clientText}`.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-            const link = document.createElement('a');
-            link.download = `Periodos_${fileSlug || 'Consulta'}.png`;
-            link.href = canvas.toDataURL('image/png');
-            link.click();
+            triggerPngDownload(canvas, `Periodos_${fileSlug || 'Consulta'}.png`);
         }
 
         function handlePeriodQuery() {
@@ -2598,9 +2595,60 @@
             container.innerHTML = html;
         }
 
+        function triggerPngDownload(canvas, fileName) {
+            if (!canvas || typeof canvas.toDataURL !== 'function') {
+                alert('No se pudo generar el lienzo del comprobante.');
+                return;
+            }
+
+            const finishWithUrl = (url, shouldRevoke) => {
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = fileName;
+                link.rel = 'noopener';
+                link.style.display = 'none';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+
+                if (shouldRevoke) {
+                    setTimeout(() => {
+                        try {
+                            URL.revokeObjectURL(url);
+                        } catch (_) {}
+                    }, 1500);
+                }
+            };
+
+            try {
+                if (typeof canvas.toBlob === 'function') {
+                    canvas.toBlob((blob) => {
+                        if (blob) {
+                            const blobUrl = URL.createObjectURL(blob);
+                            finishWithUrl(blobUrl, true);
+                        } else {
+                            finishWithUrl(canvas.toDataURL('image/png'), false);
+                        }
+                    }, 'image/png');
+                } else {
+                    finishWithUrl(canvas.toDataURL('image/png'), false);
+                }
+            } catch (err) {
+                console.error('Error al exportar el canvas a PNG:', err);
+                try {
+                    finishWithUrl(canvas.toDataURL('image/png'), false);
+                } catch (fallbackErr) {
+                    console.error('Error en respaldo toDataURL:', fallbackErr);
+                    alert('El navegador bloqueó o no pudo exportar la imagen PNG.');
+                }
+            }
+        }
+
         function fitTextToMaxWidth(ctx, text, maxWidth) {
-            let displayText = text;
-            if (ctx.measureText(displayText).width <= maxWidth) return displayText;
+            const safeText = String(text || '');
+            if (!ctx || maxWidth <= 0) return safeText;
+            if (ctx.measureText(safeText).width <= maxWidth) return safeText;
+            let displayText = safeText;
             while (displayText.length > 3 && ctx.measureText(displayText + '...').width > maxWidth) {
                 displayText = displayText.slice(0, -1);
             }
@@ -2676,12 +2724,13 @@
         }
 
         function downloadImageReceipt(name, isGroup = false) {
+            const safeName = String(name || (isGroup ? 'Grupo' : 'Cliente')).trim();
             let total = 0;
             let companyBlocks = [];
             let periodDisplay = 'Todos / Vigente';
 
             if (isGroup) {
-                const scopedClients = clients.filter(c => c.group === name);
+                const scopedClients = clients.filter(c => c.group === safeName);
                 const periodsSet = new Set();
 
                 scopedClients.forEach(client => {
@@ -2711,9 +2760,9 @@
                     periodDisplay = Array.from(periodsSet).join(', ');
                 }
             } else {
-                const clientObj = clients.find(c => c.name === name);
-                const clientRif = clientObj ? clientObj.rif : (obligations.find(o => o.clientName === name)?.rif || 'J-S/N');
-                const clientObs = obligations.filter(o => o.clientName === name && o.status !== 'Pagado');
+                const clientObj = clients.find(c => c.name === safeName);
+                const clientRif = clientObj ? clientObj.rif : (obligations.find(o => o.clientName === safeName)?.rif || 'J-S/N');
+                const clientObs = obligations.filter(o => o.clientName === safeName && o.status !== 'Pagado');
                 total = clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
 
                 const periodsSet = new Set(clientObs.map(o => o.period).filter(Boolean));
@@ -2721,7 +2770,7 @@
                 else if (periodsSet.size > 1) periodDisplay = Array.from(periodsSet).join(', ');
 
                 companyBlocks.push({
-                    clientName: name,
+                    clientName: safeName,
                     clientRif,
                     hasObligations: clientObs.length > 0,
                     rows: clientObs.map(o => ({
@@ -2753,10 +2802,17 @@
 
             const summaryRowsH = 3 * 36;
             const bottomPadH = 66;
+            const desiredHeight = headerSectionH + blocksH + summaryRowsH + bottomPadH;
+            const maxSafeHeight = 16000;
+
             const canvas = document.createElement('canvas');
             canvas.width = canvasWidth;
-            canvas.height = headerSectionH + blocksH + summaryRowsH + bottomPadH;
+            canvas.height = Math.min(desiredHeight, maxSafeHeight);
             const ctx = canvas.getContext('2d');
+            if (!ctx) {
+                alert('No se pudo inicializar el contexto 2D del navegador.');
+                return;
+            }
 
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -2798,7 +2854,7 @@
             ctx.font = '14px sans-serif';
             ctx.fillText(`${isGroup ? 'Grupo' : 'Cliente'}: `, boxX + 14, midY + 22);
             ctx.font = 'bold 14px sans-serif';
-            ctx.fillText(fitTextToMaxWidth(ctx, String(name || '').toUpperCase(), boxW / 2 - 88), boxX + 78, midY + 22);
+            ctx.fillText(fitTextToMaxWidth(ctx, safeName.toUpperCase(), boxW / 2 - 88), boxX + 78, midY + 22);
 
             ctx.font = '14px sans-serif';
             ctx.fillText('Estatus: ', midX + 14, midY + 22);
@@ -2981,10 +3037,8 @@
 
             drawExecutiveBottomBar(ctx, canvasWidth, canvas.height);
 
-            const link = document.createElement('a');
-            link.download = `Relacion_Obligaciones_${String(name || 'Recibo').replace(/[^a-zA-Z0-9]/g, '_')}.png`;
-            link.href = canvas.toDataURL('image/png');
-            link.click();
+            const safeFileName = `Relacion_Obligaciones_${safeName.replace(/[^a-zA-Z0-9_-]+/g, '_') || 'Recibo'}.png`;
+            triggerPngDownload(canvas, safeFileName);
         }
 
         function getAlertPriorityRank(alertType) {
