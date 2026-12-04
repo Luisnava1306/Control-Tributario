@@ -70,7 +70,7 @@
                     </button>
                     <button onclick="switchTab('periods')" id="btn-periods" class="w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium transition flex items-center gap-2.5 text-slate-700 hover:bg-slate-200/60 hover:text-slate-900">
                         <span>📅</span>
-                        <span>Periodos Anteriores</span>
+                        <span>Consulta de Registros</span>
                     </button>
                     <button onclick="switchTab('alerts')" id="btn-alerts" class="w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium transition flex items-center gap-2.5 text-slate-700 hover:bg-slate-200/60 hover:text-slate-900">
                         <span>⚠️</span>
@@ -173,7 +173,7 @@
                                 <span class="text-2xl">📅</span>
                                 <span id="menu-periods-badge" class="text-[11px] bg-white text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-full font-medium">Años y Meses</span>
                             </div>
-                            <div class="text-sm font-semibold text-slate-900">Consulta Periodos Anteriores</div>
+                            <div class="text-sm font-semibold text-slate-900">Consulta de Registros</div>
                             <p class="text-xs text-slate-500 leading-relaxed">Verificar obligaciones por año, mes, grupo o cliente con historial persistente.</p>
                         </button>
 
@@ -392,7 +392,7 @@
                     <div id="parafiscales-results" class="space-y-4"></div>
                 </div>
 
-                <!-- 5. CONSULTA PERIODOS ANTERIORES (AÑO, MES, GRUPO Y CLIENTE) -->
+                <!-- 5. CONSULTA DE REGISTROS (AÑO, MES, GRUPO Y CLIENTE) -->
                 <div id="tab-periods" class="hidden bg-slate-50/80 p-6 rounded-2xl border border-slate-200 space-y-6">
                     <div class="border-b border-slate-200 pb-5 space-y-4">
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -816,7 +816,7 @@
             directory: { title: "Directorio de Clientes", subtitle: "Registro y edición de clientes, RIF, tipo de contribuyente y correo" },
             consult: { title: "Recibos y Consultas", subtitle: "Consulta por grupo o empresa y descarga de recibos PNG tamaño carta" },
             parafiscales: { title: "Consulta Parafiscales", subtitle: "Vista rápida de SSO/IVSS, RPVH, INCES, CLAD y FONACIT" },
-            periods: { title: "Consulta Periodos Anteriores", subtitle: "Verificación histórica por año, mes, grupo y cliente" },
+            periods: { title: "Consulta de Registros", subtitle: "Verificación histórica por año, mes, grupo y cliente" },
             alerts: { title: "Alertas y Vencimientos", subtitle: "Prioridad 1: obligaciones por declarar · Prioridad 2: vencimientos" }
         };
 
@@ -3114,9 +3114,12 @@
                                 <div class="text-slate-700 mt-0.5">${escapeHtmlText(o.taxType)}</div>
                                 <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtmlText(o.period || 'N/A')} · ${escapeHtmlText(o.category || 'N/A')} · Vence ${formatDate(o.dueDate)}</div>
                             </div>
-                            <div class="text-right shrink-0 space-y-0.5">
+                            <div class="text-right shrink-0 space-y-1.5">
                                 <span class="font-mono text-slate-900 font-semibold block">Bs. ${escapeHtmlText(o.amountStr)}</span>
-                                <span class="text-[11px] text-slate-500">${escapeHtmlText(o.status || 'Por pagar')}</span>
+                                <div class="flex items-center justify-end gap-2">
+                                    <span class="text-[11px] text-slate-500">${escapeHtmlText(o.status || 'Por pagar')}</span>
+                                    <button type="button" onclick="editObligation(${o.id})" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">Editar</button>
+                                </div>
                             </div>
                         </div>
                     `;
