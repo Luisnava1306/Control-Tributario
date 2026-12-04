@@ -456,7 +456,7 @@
     <!-- SCRIPT LÓGICO Y SINCRONIZACIÓN -->
     <script>
         const FIREBASE_URL = "https://control-tributario-e5840-default-rtdb.firebaseio.com";
-        const COMPANY_LOGO_DATA_URL = ""; // Opcional: coloca aquí una URL o data:image/... si prefieres imagen externa
+        const COMPANY_LOGO_DATA_URL = "";
 
         function getBrandLogoSvgHtml() {
             return `
@@ -2738,7 +2738,9 @@
             const canvasWidth = 1400;
             const marginX = 40;
             const tableWidth = canvasWidth - marginX * 2;
-            const headerSectionH = 210;
+            const bannerH = 92;
+            const boxH = 68;
+            const headerSectionH = bannerH + 20 + boxH + 22;
 
             let blocksH = 0;
             if (companyBlocks.length === 0) {
@@ -2761,9 +2763,7 @@
 
             const bannerBottom = drawExecutiveBanner(ctx, canvasWidth, 'RELACIÓN DE\nOBLIGACIONES');
 
-            // Cuadro de metadatos superior derecho estilo relación ejecutiva
             const boxW = 620;
-            const boxH = 68;
             const boxX = canvasWidth - marginX - boxW;
             const boxY = bannerBottom + 20;
             const midX = boxX + boxW / 2;
@@ -2786,12 +2786,12 @@
             ctx.fillStyle = '#0f172a';
             ctx.font = '14px sans-serif';
             ctx.textAlign = 'left';
-            ctx.fillText(`Control: `, boxX + 14, boxY + 22);
+            ctx.fillText('Control: ', boxX + 14, boxY + 22);
             ctx.font = 'bold 14px sans-serif';
             ctx.fillText(controlCode, boxX + 74, boxY + 22);
 
             ctx.font = '14px sans-serif';
-            ctx.fillText(`Periodo: `, midX + 14, boxY + 22);
+            ctx.fillText('Periodo: ', midX + 14, boxY + 22);
             ctx.font = 'bold 14px sans-serif';
             ctx.fillText(fitTextToMaxWidth(ctx, periodDisplay, boxW / 2 - 84), midX + 74, boxY + 22);
 
@@ -2801,18 +2801,17 @@
             ctx.fillText(fitTextToMaxWidth(ctx, String(name || '').toUpperCase(), boxW / 2 - 88), boxX + 78, midY + 22);
 
             ctx.font = '14px sans-serif';
-            ctx.fillText(`Estatus: `, midX + 14, midY + 22);
+            ctx.fillText('Estatus: ', midX + 14, midY + 22);
             ctx.font = 'bold 14px sans-serif';
             ctx.fillStyle = total > 0 ? '#b45309' : '#0f766e';
             ctx.fillText(statusText, midX + 74, midY + 22);
 
-            // Columnas de cada tabla por empresa
             const colWidths = [
-                Math.round(tableWidth * 0.42), // OBLIGACIÓN
-                Math.round(tableWidth * 0.17), // CATEGORÍA
-                Math.round(tableWidth * 0.13), // VENCE
-                Math.round(tableWidth * 0.13), // ESTATUS
-                tableWidth - Math.round(tableWidth * 0.85) // MONTO Bs.
+                Math.round(tableWidth * 0.42),
+                Math.round(tableWidth * 0.17),
+                Math.round(tableWidth * 0.13),
+                Math.round(tableWidth * 0.13),
+                tableWidth - Math.round(tableWidth * 0.85)
             ];
 
             let y = boxY + boxH + 22;
@@ -2915,13 +2914,11 @@
 
                             ctx.font = 'bold 14px monospace';
                             ctx.textAlign = 'right';
-                            const amountX = canvasWidth - marginX - 14;
-                            ctx.fillText(r.amountStr, amountX, y + 21);
+                            ctx.fillText(r.amountStr, canvasWidth - marginX - 14, y + 21);
                         }
                         y += rowH;
                     });
 
-                    // Fila Subtotal Empresa
                     const subH = 34;
                     const leftSubW = colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3];
                     const rightSubW = colWidths[4];
@@ -2948,7 +2945,6 @@
                 });
             }
 
-            // Bloque inferior derecho de totales consolidados
             const sumBoxW = 540;
             const sumLabelW = 310;
             const sumValW = sumBoxW - sumLabelW;
