@@ -867,6 +867,7 @@
         let clients = JSON.parse(localStorage.getItem('lc_clients_native')) || [];
         let obligations = JSON.parse(localStorage.getItem('lc_obligations_native')) || [];
         let calendarRemindersCache = new Map();
+        let periodObligationsCache = new Map();
         let isInitialCloudLoaded = false;
 
         let activeTab = 'menu';
@@ -1805,7 +1806,16 @@
         }
 
         function markAsPaid(id) {
-            obligations = obligations.map(o => o.id === id ? { ...o, status: 'Pagado' } : o);
+            obligations = obligations.map(o => String(o.id) === String(id) ? { ...o, status: 'Pagado' } : o);
+            saveData();
+        }
+
+        function toggleObligationPaidStatus(id) {
+            obligations = obligations.map(o => {
+                if (String(o.id) !== String(id)) return o;
+                const nextStatus = o.status === 'Pagado' ? 'Por pagar' : 'Pagado';
+                return { ...o, status: nextStatus };
+            });
             saveData();
         }
 
@@ -1813,6 +1823,43 @@
             const selectEl = document.getElementById(selectId);
             if (!selectEl || !selectEl.value) return;
             markAsPaid(Number(selectEl.value));
+        }
+
+        function paySelectedPeriodObligation(selectId) {
+            const selectEl = document.getElementById(selectId);
+            if (!selectEl || !selectEl.value) return;
+            toggleObligationPaidStatus(selectEl.value);
+        }
+
+        function editSelectedPeriodObligation(selectId) {
+            const selectEl = document.getElementById(selectId);
+            if (!selectEl || !selectEl.value) return;
+            const ob = obligations.find(o => String(o.id) === String(selectEl.value));
+            if (ob) editObligation(ob.id);
+        }
+
+        function deleteSelectedPeriodObligation(selectId) {
+            const selectEl = document.getElementById(selectId);
+            if (!selectEl || !selectEl.value) return;
+            const ob = obligations.find(o => String(o.id) === String(selectEl.value));
+            if (ob) deleteObligation(ob.id);
+        }
+
+        function payAllPeriodCompanyObligations(cacheKey) {
+            const ids = periodObligationsCache.get(cacheKey);
+            if (!Array.isArray(ids) || ids.length === 0) return;
+            const idSet = new Set(ids.map(String));
+            let changed = false;
+            obligations = obligations.map(o => {
+                if (idSet.has(String(o.id)) && o.status !== 'Pagado') {
+                    changed = true;
+                    return { ...o, status: 'Pagado' };
+                }
+                return o;
+            });
+            if (changed) {
+                saveData();
+            }
         }
 
         function resetObligationForm(clearKeepClient = false) {
@@ -3089,10 +3136,107 @@
             const container = document.getElementById('period-results');
             if (!container) return;
 
+            periodObligationsCache = new Map();
+
             const { filteredObs, periodLabel, groupText, clientText } = getFilteredPeriodObligations();
             const totalPeriod = filteredObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
 
-            let html = `
+            const byCompany = new Map();
+            filteredObs.forEach(o => {
+                const matched = resolveMatchingClient(o.rif, o.clientName);
+                const compName = (matched?.name || o.clientName || 'Empresa sin nombre').trim();
+                const compRif = (o.rif || matched?.rif || '').trim();
+                const compGroup = (o.group || matched?.group || '').trim();
+                const mapKey = normalizeSearchText(compName) || compRif || String(o.id);
+
+                if (!byCompany.has(mapKey)) {
+                    byCompany.set(mapKey, {
+                        clientName: compName,
+                        rif: compRif,
+                        group: compGroup,
+                        items: []
+                    });
+                }
+                byCompany.get(mapKey).items.push(o);
+            });
+
+            const sortedCompanies = Array.from(byCompany.values()).sort((a, b) =>
+                a.clientName.localeCompare(b.clientName, 'es')
+            );
+
+            let companyRowsHtml = '';
+            if (sortedCompanies.length === 0) {
+                companyRowsHtml = `<p class="text-xs text-slate-500 italic py-2">No hay obligaciones registradas para este criterio de búsqueda.</p>`;
+            } else {
+                companyRowsHtml = sortedCompanies.map((entry, idx) => {
+                    const selectId = `period-company-select-${idx}`;
+                    const payAllKey = `period-pay-all-${idx}`;
+                    periodObligationsCache.set(payAllKey, entry.items.map(it => it.id));
+
+                    const pendingItems = entry.items.filter(it => it.status !== 'Pagado');
+                    const pendingAmount = pendingItems.reduce((acc, it) => acc + parseToNumber(it.amountStr), 0);
+                    const totalCompanyAmount = entry.items.reduce((acc, it) => acc + parseToNumber(it.amountStr), 0);
+
+                    const optionsHtml = entry.items.map(o => {
+                        const amountLabel = `Bs. ${o.amountStr || '0,00'}`;
+                        const dueLabel = o.dueDate ? ` · Vence ${formatDate(o.dueDate)}` : '';
+                        const periodTag = o.period ? ` · ${o.period}` : '';
+                        const statusTag = ` [${o.status || 'Por pagar'}]`;
+                        const labelText = `${o.taxType} — ${amountLabel}${dueLabel}${periodTag}${statusTag}`;
+                        return `<option value="${escapeHtmlText(String(o.id))}">${escapeHtmlText(labelText)}</option>`;
+                    }).join('');
+
+                    const metaBits = [
+                        entry.rif || '',
+                        entry.group || ''
+                    ].filter(Boolean).join(' · ');
+
+                    return `
+                        <div class="bg-slate-50/90 border border-slate-200 rounded-xl px-3.5 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 text-xs min-w-0">
+                            <div class="min-w-0 lg:w-56 shrink-0 flex items-center justify-between lg:justify-start gap-2">
+                                <div class="min-w-0">
+                                    <span class="font-semibold text-slate-900 truncate block" title="${escapeHtmlText(entry.clientName)}">${escapeHtmlText(entry.clientName)}</span>
+                                    ${metaBits ? `<span class="text-[10px] text-slate-500 font-mono truncate block" title="${escapeHtmlText(metaBits)}">${escapeHtmlText(metaBits)}</span>` : ''}
+                                </div>
+                                <span class="text-[10px] bg-white text-slate-700 border border-slate-300 px-2 py-0.5 rounded-full font-mono shrink-0">${entry.items.length}</span>
+                            </div>
+
+                            <div class="flex-1 flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0">
+                                <select id="${selectId}" class="flex-1 min-w-0 bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition">
+                                    ${optionsHtml}
+                                </select>
+
+                                <span class="font-mono text-xs font-semibold text-slate-800 hidden xl:inline shrink-0" title="Total de la empresa en el periodo">
+                                    Bs. ${formatCurrency(totalCompanyAmount)}
+                                </span>
+
+                                <button type="button" onclick="paySelectedPeriodObligation('${selectId}')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition shrink-0">
+                                    Pagar
+                                </button>
+
+                                ${pendingItems.length > 0 ? `
+                                    <button type="button" onclick="payAllPeriodCompanyObligations('${payAllKey}')" title="Marcar ${pendingItems.length} obligación(es) pendiente(s) por Bs. ${formatCurrency(pendingAmount)} como Pagado" class="bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1.5 rounded-xl text-xs font-semibold transition shrink-0">
+                                        Pagar todo${pendingItems.length > 1 ? ` (${pendingItems.length})` : ''}
+                                    </button>
+                                ` : `
+                                    <span class="bg-emerald-50/70 text-emerald-700 border border-emerald-200 px-2.5 py-1.5 rounded-xl text-[11px] font-medium shrink-0">
+                                        Al día
+                                    </span>
+                                `}
+
+                                <button type="button" onclick="editSelectedPeriodObligation('${selectId}')" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-2 py-1.5 rounded-xl text-[11px] font-medium transition shrink-0">
+                                    Editar
+                                </button>
+                                <button type="button" onclick="deleteSelectedPeriodObligation('${selectId}')" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-2 py-1.5 rounded-xl text-[11px] font-medium transition shrink-0">
+                                    Borrar
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            container.innerHTML = `
                 <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
                     <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-2.5">
                         <div>
@@ -3100,7 +3244,7 @@
                             <span class="text-[11px] text-slate-500">Grupo: <strong class="text-slate-700">${escapeHtmlText(groupText)}</strong> · Cliente: <strong class="text-slate-700">${escapeHtmlText(clientText)}</strong></span>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 shrink-0">
-                            <span class="text-xs text-slate-500 font-medium">${filteredObs.length} registro(s)</span>
+                            <span class="text-xs text-slate-500 font-medium">${sortedCompanies.length} empresa(s) · ${filteredObs.length} registro(s)</span>
                             <button type="button" onclick="downloadPeriodFilteredPng(true)" class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-3 py-1.5 rounded-xl text-xs font-medium transition">
                                 Ver PNG ↗
                             </button>
@@ -3109,36 +3253,8 @@
                             </button>
                         </div>
                     </div>
-                    <div class="divide-y divide-slate-200">
-            `;
-
-            if (filteredObs.length === 0) {
-                html += `<p class="text-xs text-slate-500 italic py-2">No hay obligaciones registradas para este criterio de búsqueda.</p>`;
-            } else {
-                filteredObs.forEach(o => {
-                    const matched = resolveMatchingClient(o.rif, o.clientName);
-                    const grpBadge = (o.group || matched?.group || '').trim();
-                    html += `
-                        <div class="py-2.5 flex justify-between items-start gap-3 text-xs">
-                            <div>
-                                <div class="font-semibold text-slate-900">${escapeHtmlText(o.clientName)}${grpBadge ? ` · <span class="text-blue-700 font-normal">${escapeHtmlText(grpBadge)}</span>` : ''}</div>
-                                <div class="text-slate-700 mt-0.5">${escapeHtmlText(o.taxType)}</div>
-                                <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtmlText(o.period || 'N/A')} · ${escapeHtmlText(o.category || 'N/A')} · Vence ${formatDate(o.dueDate)}</div>
-                            </div>
-                            <div class="text-right shrink-0 space-y-1.5">
-                                <span class="font-mono text-slate-900 font-semibold block">Bs. ${escapeHtmlText(o.amountStr)}</span>
-                                <div class="flex items-center justify-end gap-1.5">
-                                    <span class="text-[11px] text-slate-500 mr-1">${escapeHtmlText(o.status || 'Por pagar')}</span>
-                                    <button type="button" onclick="editObligation(${o.id})" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">Editar</button>
-                                    <button type="button" onclick="deleteObligation(${o.id})" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">Borrar</button>
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                });
-            }
-
-            html += `
+                    <div class="space-y-2">
+                        ${companyRowsHtml}
                     </div>
                     <div class="flex justify-between items-center text-slate-900 font-bold text-sm pt-2 border-t border-slate-200">
                         <span class="text-slate-700 font-semibold">Total del periodo consultado</span>
@@ -3146,7 +3262,6 @@
                     </div>
                 </div>
             `;
-            container.innerHTML = html;
         }
 
         function downloadImageReceipt(name, isGroup = false, openInNewTab = false) {
