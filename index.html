@@ -2494,7 +2494,6 @@
                 });
             }
 
-            // Solo previsualizar en la ventana emergente; la descarga ocurre al pulsar "Guardar PNG"
             showPngPreviewModal(pages, baseTitle);
         }
 
@@ -2764,14 +2763,11 @@
             const titleH = 26;
             const theadH = 32;
             const rowH = 30;
-            const rowsCount = (!companyBlock.hasObligations || companyBlock.rows.length === 0)
-                ? 1
-                : companyBlock.rows.length;
-            const catBreakdownCount = (companyBlock.hasObligations && companyBlock.rows.length > 0)
-                ? getBlockCategoryBreakdownRows(companyBlock).length
-                : 0;
+            const hasRows = Boolean(companyBlock.hasObligations && Array.isArray(companyBlock.rows) && companyBlock.rows.length > 0);
+            const rowsCount = !hasRows ? 1 : companyBlock.rows.length;
+            const catBreakdownCount = hasRows ? getBlockCategoryBreakdownRows(companyBlock).length : 0;
             const catRowH = 26;
-            const subtotalH = 32;
+            const subtotalH = hasRows ? 32 : 0;
             const blockGapH = 18;
             return titleH + theadH + (rowsCount * rowH) + (catBreakdownCount * catRowH) + subtotalH + blockGapH;
         }
@@ -2851,7 +2847,7 @@
                     ctx.fillStyle = '#64748b';
                     ctx.font = 'italic 12.5px sans-serif';
                     ctx.textAlign = 'left';
-                    ctx.fillText('Sin obligaciones pendientes', marginX + 10, y + 19);
+                    ctx.fillText('Sin compromisos de pago', marginX + 10, y + 19);
                 } else {
                     ctx.fillStyle = '#0f172a';
                     ctx.font = '12.5px sans-serif';
@@ -2874,32 +2870,34 @@
                 y += rowH;
             });
 
+            if (!hasRows) {
+                return y + 18;
+            }
+
             const leftSubW = colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3];
             const rightSubW = colWidths[4];
 
-            if (hasRows) {
-                const catRows = getBlockCategoryBreakdownRows(blk);
-                const catRowH = 26;
-                catRows.forEach(cr => {
-                    ctx.fillStyle = '#f8fafc';
-                    ctx.fillRect(marginX, y, leftSubW, catRowH);
-                    ctx.fillRect(marginX + leftSubW, y, rightSubW, catRowH);
+            const catRows = getBlockCategoryBreakdownRows(blk);
+            const catRowH = 26;
+            catRows.forEach(cr => {
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(marginX, y, leftSubW, catRowH);
+                ctx.fillRect(marginX + leftSubW, y, rightSubW, catRowH);
 
-                    ctx.strokeStyle = '#cbd5e1';
-                    ctx.lineWidth = 1;
-                    ctx.strokeRect(marginX, y, leftSubW, catRowH);
-                    ctx.strokeRect(marginX + leftSubW, y, rightSubW, catRowH);
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(marginX, y, leftSubW, catRowH);
+                ctx.strokeRect(marginX + leftSubW, y, rightSubW, catRowH);
 
-                    ctx.fillStyle = '#334155';
-                    ctx.font = 'bold 11.5px sans-serif';
-                    ctx.textAlign = 'right';
-                    ctx.fillText(cr.label, marginX + leftSubW - 12, y + 17);
+                ctx.fillStyle = '#334155';
+                ctx.font = 'bold 11.5px sans-serif';
+                ctx.textAlign = 'right';
+                ctx.fillText(cr.label, marginX + leftSubW - 12, y + 17);
 
-                    ctx.font = 'bold 12px monospace';
-                    ctx.fillText(formatCurrency(cr.val), canvasWidth - marginX - 12, y + 17);
-                    y += catRowH;
-                });
-            }
+                ctx.font = 'bold 12px monospace';
+                ctx.fillText(formatCurrency(cr.val), canvasWidth - marginX - 12, y + 17);
+                y += catRowH;
+            });
 
             const subH = 32;
             ctx.fillStyle = '#eef2f6';
@@ -2923,7 +2921,7 @@
             return y + subH + 18;
         }
 
-        function getSummaryLinesConfig(taxTotals, totalLabel, totalAmount) {
+        function getSummaryLinesConfig(taxTotals, totalLabel, totalAmount, includedCompaniesCount = 0) {
             const t = taxTotals || { seniat: 0, municipal: 0, parafiscales: 0, otros: 0 };
             const lines = [
                 { label: 'TOTAL GRUPO SENIAT Bs.', val: formatCurrency(t.seniat || 0), isTotal: false },
@@ -2933,6 +2931,13 @@
             if ((t.otros || 0) > 0) {
                 lines.push({ label: 'TOTAL GRUPO OTROS TRIBUTOS Bs.', val: formatCurrency(t.otros), isTotal: false });
             }
+            if (Number(includedCompaniesCount || 0) > 0) {
+                lines.push({
+                    label: 'EMPRESAS INCLUIDAS',
+                    val: `${Number(includedCompaniesCount)} emp.`,
+                    isTotal: false
+                });
+            }
             lines.push({
                 label: totalLabel || 'TOTAL GENERAL Bs.',
                 val: formatCurrency(totalAmount || 0),
@@ -2941,12 +2946,12 @@
             return lines;
         }
 
-        function computeSummaryBoxHeight(taxTotals, totalLabel, totalAmount) {
-            const lines = getSummaryLinesConfig(taxTotals, totalLabel, totalAmount);
+        function computeSummaryBoxHeight(taxTotals, totalLabel, totalAmount, includedCompaniesCount = 0) {
+            const lines = getSummaryLinesConfig(taxTotals, totalLabel, totalAmount, includedCompaniesCount);
             return lines.length * 32 + 14;
         }
 
-        function drawSummaryBox(ctx, marginX, startY, taxTotals, totalLabel, totalAmount) {
+        function drawSummaryBox(ctx, marginX, startY, taxTotals, totalLabel, totalAmount, includedCompaniesCount = 0) {
             const canvasWidth = LETTER_WIDTH;
             const sumBoxW = 580;
             const sumLabelW = 360;
@@ -2955,7 +2960,7 @@
             const sumX = canvasWidth - marginX - sumBoxW;
             let sumY = startY;
 
-            const summaryLines = getSummaryLinesConfig(taxTotals, totalLabel, totalAmount);
+            const summaryLines = getSummaryLinesConfig(taxTotals, totalLabel, totalAmount, includedCompaniesCount);
 
             summaryLines.forEach(sLine => {
                 ctx.fillStyle = sLine.isTotal ? '#142842' : '#ffffff';
@@ -2993,7 +2998,8 @@
             companyBlocks,
             taxTotals,
             totalLabel,
-            totalAmount
+            totalAmount,
+            includedCompaniesCount
         }) {
             const canvasWidth = LETTER_WIDTH;
             const canvasHeight = LETTER_HEIGHT;
@@ -3003,7 +3009,20 @@
             const boxH = 64;
             const headerBottomY = bannerH + 16 + boxH + 16;
             const bottomBarH = 24;
-            const summaryHeight = computeSummaryBoxHeight(taxTotals, totalLabel, totalAmount);
+
+            const activeBlocks = Array.isArray(companyBlocks)
+                ? companyBlocks.filter(b => b.hasObligations && Array.isArray(b.rows) && b.rows.length > 0 && parseToNumber(b.subtotal) > 0)
+                : [];
+
+            const resolvedIncludedCount = typeof includedCompaniesCount === 'number'
+                ? includedCompaniesCount
+                : activeBlocks.length;
+
+            const hasActiveCommitments = activeBlocks.length > 0 && Number(totalAmount || 0) > 0;
+
+            const summaryHeight = hasActiveCommitments
+                ? computeSummaryBoxHeight(taxTotals, totalLabel, totalAmount, resolvedIncludedCount)
+                : 0;
             const maxBodyBottomY = canvasHeight - bottomBarH - 14;
 
             const colWidths = [
@@ -3016,7 +3035,7 @@
 
             const normalizedBlocks = (!companyBlocks || companyBlocks.length === 0)
                 ? [{
-                    clientName: 'Sin registros disponibles',
+                    clientName: 'Sin compromisos de pago',
                     clientRif: 'J-S/N',
                     hasObligations: false,
                     rows: [],
@@ -3049,12 +3068,13 @@
                 pagesBlocks.push(currentPageBlocks);
             }
 
-            const lastPageBlocks = pagesBlocks[pagesBlocks.length - 1];
-            const lastPageUsedH = lastPageBlocks.reduce((acc, b) => acc + computeStatementTableHeight(b), 0);
-            const lastPageEndY = headerBottomY + lastPageUsedH;
-            const needsDedicatedTotalPage = (lastPageEndY + summaryHeight) > maxBodyBottomY;
-            if (needsDedicatedTotalPage) {
-                pagesBlocks.push([]);
+            if (hasActiveCommitments) {
+                const lastPageBlocks = pagesBlocks[pagesBlocks.length - 1];
+                const lastPageUsedH = lastPageBlocks.reduce((acc, b) => acc + computeStatementTableHeight(b), 0);
+                const lastPageEndY = headerBottomY + lastPageUsedH;
+                if ((lastPageEndY + summaryHeight) > maxBodyBottomY) {
+                    pagesBlocks.push([]);
+                }
             }
 
             const totalPages = pagesBlocks.length;
@@ -3110,14 +3130,14 @@
                 ctx.fillText(`${metaBottomRightLabel || 'Estatus'}: `, midX + 12, midY + 21);
                 ctx.font = 'bold 13px sans-serif';
                 ctx.fillStyle = metaBottomRightColor;
-                ctx.fillText(fitTextToMaxWidth(ctx, metaBottomRightValue || 'Pendiente', boxW / 2 - 78), midX + 68, midY + 21);
+                ctx.fillText(fitTextToMaxWidth(ctx, metaBottomRightValue || 'Sin compromisos', boxW / 2 - 78), midX + 68, midY + 21);
 
                 let y = headerBottomY;
                 pageBlks.forEach(blk => {
                     y = drawSingleCompanyBlock(ctx, blk, marginX, tableWidth, colWidths, y);
                 });
 
-                if (pIdx === totalPages - 1) {
+                if (hasActiveCommitments && pIdx === totalPages - 1) {
                     const totalStartY = pageBlks.length === 0 ? headerBottomY + 8 : y + 4;
                     drawSummaryBox(
                         ctx,
@@ -3125,7 +3145,8 @@
                         totalStartY,
                         taxTotals,
                         totalLabel,
-                        totalAmount
+                        totalAmount,
+                        resolvedIncludedCount
                     );
                 }
 
@@ -3165,19 +3186,22 @@
                 blk.subtotal += parseToNumber(o.amountStr);
             });
 
+            const activeCompanyBlocks = Array.from(byCompanyMap.values()).filter(b => b.subtotal > 0 && b.rows.length > 0);
+
             const canvases = renderLetterStatementCanvases({
                 docTitle: 'RELACIÓN DE\nOBLIGACIONES',
                 metaTopRightLabel: 'Periodo',
                 metaTopRightValue: periodLabel,
                 metaBottomLeftLabel: 'Alcance',
                 metaBottomLeftValue: `${groupText} · ${clientText}`,
-                metaBottomRightLabel: 'Registros',
-                metaBottomRightValue: `${filteredObs.length} reg.`,
-                metaBottomRightColor: '#142842',
-                companyBlocks: Array.from(byCompanyMap.values()),
+                metaBottomRightLabel: 'Empresas',
+                metaBottomRightValue: `${activeCompanyBlocks.length} con monto`,
+                metaBottomRightColor: totalPeriod > 0 ? '#142842' : '#64748b',
+                companyBlocks: activeCompanyBlocks,
                 taxTotals,
                 totalLabel: 'TOTAL GENERAL Bs.',
-                totalAmount: totalPeriod
+                totalAmount: totalPeriod,
+                includedCompaniesCount: activeCompanyBlocks.length
             });
 
             const fileSlug = `Relacion_Obligaciones_${`${periodLabel}_${groupText}_${clientText}`.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Periodo'}`;
@@ -3329,17 +3353,23 @@
                     const clientObs = obligations.filter(o =>
                         o.status !== 'Pagado' && obligationMatchesClient(o, client)
                     );
+                    const subtotal = clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
+
+                    if (clientObs.length === 0 || subtotal <= 0) {
+                        return;
+                    }
+
                     clientObs.forEach(o => {
                         if (o.period) periodsSet.add(o.period);
                         allIncludedObs.push(o);
                     });
-                    const subtotal = clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
+
                     total += subtotal;
 
                     companyBlocks.push({
                         clientName: client.name,
                         clientRif: client.rif || 'J-S/N',
-                        hasObligations: clientObs.length > 0,
+                        hasObligations: true,
                         rows: clientObs.map(o => ({
                             taxType: o.taxType || 'Obligación',
                             category: o.category || 'General',
@@ -3363,26 +3393,30 @@
                 const clientObs = obligations.filter(o =>
                     o.status !== 'Pagado' && obligationMatchesClient(o, matchRef)
                 );
-                clientObs.forEach(o => allIncludedObs.push(o));
-                total = clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
+                const subtotal = clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
 
-                const periodsSet = new Set(clientObs.map(o => o.period).filter(Boolean));
-                if (periodsSet.size === 1) periodDisplay = Array.from(periodsSet)[0];
-                else if (periodsSet.size > 1) periodDisplay = Array.from(periodsSet).join(', ');
+                if (clientObs.length > 0 && subtotal > 0) {
+                    clientObs.forEach(o => allIncludedObs.push(o));
+                    total = subtotal;
 
-                companyBlocks.push({
-                    clientName: clientObj?.name || safeName,
-                    clientRif,
-                    hasObligations: clientObs.length > 0,
-                    rows: clientObs.map(o => ({
-                        taxType: o.taxType || 'Obligación',
-                        category: o.category || 'General',
-                        dueDate: o.dueDate ? formatDate(o.dueDate) : 'N/A',
-                        status: o.status || 'Por Pagar',
-                        amountStr: o.amountStr || '0,00'
-                    })),
-                    subtotal: total
-                });
+                    const periodsSet = new Set(clientObs.map(o => o.period).filter(Boolean));
+                    if (periodsSet.size === 1) periodDisplay = Array.from(periodsSet)[0];
+                    else if (periodsSet.size > 1) periodDisplay = Array.from(periodsSet).join(', ');
+
+                    companyBlocks.push({
+                        clientName: clientObj?.name || safeName,
+                        clientRif,
+                        hasObligations: true,
+                        rows: clientObs.map(o => ({
+                            taxType: o.taxType || 'Obligación',
+                            category: o.category || 'General',
+                            dueDate: o.dueDate ? formatDate(o.dueDate) : 'N/A',
+                            status: o.status || 'Por Pagar',
+                            amountStr: o.amountStr || '0,00'
+                        })),
+                        subtotal
+                    });
+                }
             }
 
             const taxTotals = computeTaxTypeTotals(allIncludedObs);
@@ -3393,13 +3427,16 @@
                 metaTopRightValue: periodDisplay,
                 metaBottomLeftLabel: isGroup ? 'Grupo' : 'Cliente',
                 metaBottomLeftValue: safeName.toUpperCase(),
-                metaBottomRightLabel: 'Estatus',
-                metaBottomRightValue: total > 0 ? 'Pendiente' : 'Al día',
-                metaBottomRightColor: total > 0 ? '#b45309' : '#0f766e',
+                metaBottomRightLabel: 'Empresas',
+                metaBottomRightValue: isGroup
+                    ? `${companyBlocks.length} con monto`
+                    : (total > 0 ? '1 con monto' : '0 con monto'),
+                metaBottomRightColor: total > 0 ? '#142842' : '#64748b',
                 companyBlocks,
                 taxTotals,
                 totalLabel: isGroup ? 'TOTAL GENERAL GRUPO Bs.' : 'TOTAL GENERAL Bs.',
-                totalAmount: total
+                totalAmount: total,
+                includedCompaniesCount: isGroup ? companyBlocks.length : (total > 0 ? 1 : 0)
             });
 
             const safeSlug = `Relacion_Obligaciones_${safeName.replace(/[^a-zA-Z0-9_-]+/g, '_') || 'Recibo'}`;
