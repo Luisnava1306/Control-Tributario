@@ -617,7 +617,7 @@
             clients.forEach(c => {
                 const cGroup = (c.group || '').trim();
                 if (selectedGroup === '__SIN_GRUPO__' && cGroup) return;
-                if (selectedGroup && selectedGroup !== '__SIN_GRUPO__' && cGroup !== selectedGroup) return;
+                if (selectedGroup && selectedGroup !== '__SIN_GRUPO__' && normalizeSearchText(cGroup) !== normalizeSearchText(selectedGroup)) return;
                 if (c.name) namesMap.set(normalizeSearchText(c.name), c.name);
             });
 
@@ -625,7 +625,7 @@
                 const matched = resolveMatchingClient(o.rif, o.clientName);
                 const obGroup = (o.group || matched?.group || '').trim();
                 if (selectedGroup === '__SIN_GRUPO__' && obGroup) return;
-                if (selectedGroup && selectedGroup !== '__SIN_GRUPO__' && obGroup !== selectedGroup) return;
+                if (selectedGroup && selectedGroup !== '__SIN_GRUPO__' && normalizeSearchText(obGroup) !== normalizeSearchText(selectedGroup)) return;
                 if (o.clientName) {
                     const key = normalizeSearchText(o.clientName);
                     if (!namesMap.has(key)) namesMap.set(key, o.clientName);
@@ -1587,15 +1587,16 @@
                 const email = item.internalOnly ? '' : (item.clientEmail || clientObj?.email || '').trim();
 
                 if (groupName) {
-                    if (!groupsBucket.has(groupName)) {
-                        groupsBucket.set(groupName, {
+                    const groupKey = normalizeSearchText(groupName);
+                    if (!groupsBucket.has(groupKey)) {
+                        groupsBucket.set(groupKey, {
                             isGroup: true,
                             label: groupName,
                             emails: new Set(),
                             items: []
                         });
                     }
-                    const entry = groupsBucket.get(groupName);
+                    const entry = groupsBucket.get(groupKey);
                     if (email) entry.emails.add(email);
                     entry.items.push(item);
                 } else {
@@ -1852,7 +1853,7 @@
 
         function saveGroup(e) {
             e.preventDefault();
-            const name = document.getElementById('group-name').value;
+            const name = document.getElementById('group-name').value.trim();
             if (name) {
                 groups.push({ id: Date.now(), name });
                 saveData();
@@ -1864,7 +1865,12 @@
             if (confirm('¿Eliminar este grupo?')) {
                 const g = groups.find(x => x.id === id);
                 groups = groups.filter(x => x.id !== id);
-                clients.forEach(c => { if (c.group === g.name) c.group = ''; });
+                if (g) {
+                    const gNorm = normalizeSearchText(g.name);
+                    clients.forEach(c => {
+                        if (normalizeSearchText(c.group || '') === gNorm) c.group = '';
+                    });
+                }
                 saveData();
             }
         }
@@ -1955,10 +1961,11 @@
             if (!cList) return;
 
             const selectedGroup = filterEl ? filterEl.value : '';
+            const selectedGroupNorm = normalizeSearchText(selectedGroup);
             const filteredClients = clients.filter(c => {
                 if (!selectedGroup) return true;
-                if (selectedGroup === '__SIN_GRUPO__') return !c.group;
-                return c.group === selectedGroup;
+                if (selectedGroup === '__SIN_GRUPO__') return !(c.group || '').trim();
+                return normalizeSearchText(c.group || '') === selectedGroupNorm;
             });
 
             if (countBadge) {
@@ -2019,7 +2026,7 @@
 
         function obligationMatchesClient(ob, client) {
             if (!ob || !client) return false;
-            if (ob.clientId && String(ob.clientId) === String(client.id)) return true;
+            if (ob.clientId && client.id && String(ob.clientId) === String(client.id)) return true;
             const cRif = (client.rif || '').toLowerCase().replace(/[^a-z0-9]/g, '');
             const oRif = (ob.rif || '').toLowerCase().replace(/[^a-z0-9]/g, '');
             if (cRif && oRif && cRif === oRif) return true;
@@ -2050,13 +2057,14 @@
             const taxFilter = (document.getElementById('pf-filter-tax')?.value || '').trim().toUpperCase();
             const statusFilter = document.getElementById('pf-filter-status')?.value || 'PENDING';
             const groupFilter = document.getElementById('pf-filter-group')?.value || '';
+            const groupFilterNorm = normalizeSearchText(groupFilter);
             const searchRaw = (document.getElementById('pf-filter-search')?.value || '').trim();
             const searchNorm = normalizeSearchText(searchRaw);
 
             const scopedClients = clients.filter(c => {
                 const cGroup = (c.group || '').trim();
                 if (groupFilter === '__SIN_GRUPO__' && cGroup) return false;
-                if (groupFilter && groupFilter !== '__SIN_GRUPO__' && cGroup !== groupFilter) return false;
+                if (groupFilter && groupFilter !== '__SIN_GRUPO__' && normalizeSearchText(cGroup) !== groupFilterNorm) return false;
                 if (searchNorm) {
                     const nameNorm = normalizeSearchText(c.name || '');
                     const rifClean = (c.rif || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -2075,7 +2083,7 @@
                 const matchedClient = resolveMatchingClient(o.rif, o.clientName);
                 const itemGroup = (o.group || matchedClient?.group || '').trim();
                 if (groupFilter === '__SIN_GRUPO__' && itemGroup) return false;
-                if (groupFilter && groupFilter !== '__SIN_GRUPO__' && itemGroup !== groupFilter) return false;
+                if (groupFilter && groupFilter !== '__SIN_GRUPO__' && normalizeSearchText(itemGroup) !== groupFilterNorm) return false;
 
                 if (searchNorm) {
                     const nameNorm = normalizeSearchText(o.clientName || '');
@@ -2252,7 +2260,7 @@
             const itemGroup = (obligation.group || matched?.group || '').trim();
 
             if (selectedGroup === '__SIN_GRUPO__' && itemGroup) return false;
-            if (selectedGroup && selectedGroup !== '__SIN_GRUPO__' && itemGroup !== selectedGroup) return false;
+            if (selectedGroup && selectedGroup !== '__SIN_GRUPO__' && normalizeSearchText(itemGroup) !== normalizeSearchText(selectedGroup)) return false;
 
             if (selectedClient) {
                 const obName = normalizeSearchText(obligation.clientName || '');
@@ -2394,20 +2402,55 @@
             showPngPreviewModal(dataUrl, fileName);
         }
 
+        function resolveScopedGroupClients(groupName) {
+            const targetNorm = normalizeSearchText(groupName);
+            const scopedClientsMap = new Map();
+
+            clients.forEach(c => {
+                if (normalizeSearchText(c.group || '') === targetNorm) {
+                    const key = normalizeSearchText(c.name || '') || String(c.id);
+                    scopedClientsMap.set(key, c);
+                }
+            });
+
+            obligations.forEach(o => {
+                if (o.status === 'Pagado') return;
+                const matched = resolveMatchingClient(o.rif, o.clientName);
+                const obGroupNorm = normalizeSearchText(o.group || matched?.group || '');
+                if (obGroupNorm === targetNorm) {
+                    const key = normalizeSearchText(matched?.name || o.clientName || '');
+                    if (key && !scopedClientsMap.has(key)) {
+                        scopedClientsMap.set(key, {
+                            id: matched?.id || o.clientId || null,
+                            name: matched?.name || o.clientName || 'Empresa',
+                            rif: matched?.rif || o.rif || 'J-S/N',
+                            group: groupName
+                        });
+                    }
+                }
+            });
+
+            return Array.from(scopedClientsMap.values());
+        }
+
         function handleClientQuery(clientName) {
             document.getElementById('query-group').value = '';
             const container = document.getElementById('query-results');
             if (!clientName) { container.innerHTML = ''; return; }
 
-            const clientObs = obligations.filter(o => o.clientName === clientName && o.status !== 'Pagado');
+            const targetNorm = normalizeSearchText(clientName);
+            const clientObj = clients.find(c => normalizeSearchText(c.name) === targetNorm) || resolveMatchingClient('', clientName);
+            const matchRef = clientObj || { name: clientName, rif: '' };
+            const clientObs = obligations.filter(o => o.status !== 'Pagado' && obligationMatchesClient(o, matchRef));
             const total = clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
             const byCat = groupObligationsByCategory(clientObs);
-            const encodedClient = encodeURIComponent(clientName);
+            const displayClientName = clientObj?.name || clientName;
+            const encodedClient = encodeURIComponent(displayClientName);
 
             let html = `
                 <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
                     <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-3">
-                        <span class="font-bold text-slate-900 text-base">${escapeHtmlText(clientName)}</span>
+                        <span class="font-bold text-slate-900 text-base">${escapeHtmlText(displayClientName)}</span>
                         <div class="flex flex-wrap items-center gap-2">
                             <button type="button" onclick="downloadImageReceipt(decodeURIComponent('${encodedClient}'), false, true)" class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-3.5 py-2 rounded-xl text-xs font-medium transition">Ver PNG ↗</button>
                             <button type="button" onclick="downloadImageReceipt(decodeURIComponent('${encodedClient}'), false, false)" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-medium transition">Descargar Recibo (PNG)</button>
@@ -2455,14 +2498,15 @@
             const container = document.getElementById('query-results');
             if (!groupName) { container.innerHTML = ''; return; }
 
-            const groupClients = clients
-                .filter(c => c.group === groupName)
-                .filter(c => obligations.some(o => o.clientName === c.name && o.status !== 'Pagado'));
+            const allGroupClients = resolveScopedGroupClients(groupName);
+            const groupClients = allGroupClients.filter(c =>
+                obligations.some(o => o.status !== 'Pagado' && obligationMatchesClient(o, c))
+            );
             let groupGrandTotal = 0;
             const groupCatTotals = {};
 
             groupClients.forEach(client => {
-                const clientObs = obligations.filter(o => o.clientName === client.name && o.status !== 'Pagado');
+                const clientObs = obligations.filter(o => o.status !== 'Pagado' && obligationMatchesClient(o, client));
                 groupGrandTotal += clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
                 clientObs.forEach(o => {
                     const cat = o.category || 'Sin categoría';
@@ -2488,7 +2532,7 @@
             }
 
             groupClients.forEach(client => {
-                const clientObs = obligations.filter(o => o.clientName === client.name && o.status !== 'Pagado');
+                const clientObs = obligations.filter(o => o.status !== 'Pagado' && obligationMatchesClient(o, client));
                 const clientTotal = clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
                 const byCat = groupObligationsByCategory(clientObs);
                 const encodedClient = encodeURIComponent(client.name);
@@ -2813,16 +2857,19 @@
 
         function downloadImageReceipt(name, isGroup = false, openInNewTab = false) {
             const safeName = String(name || (isGroup ? 'Grupo' : 'Cliente')).trim();
+            const targetNorm = normalizeSearchText(safeName);
             let total = 0;
             let companyBlocks = [];
             let periodDisplay = 'Todos / Vigente';
 
             if (isGroup) {
-                const scopedClients = clients.filter(c => c.group === safeName);
+                const scopedClients = resolveScopedGroupClients(safeName);
                 const periodsSet = new Set();
 
                 scopedClients.forEach(client => {
-                    const clientObs = obligations.filter(o => o.clientName === client.name && o.status !== 'Pagado');
+                    const clientObs = obligations.filter(o =>
+                        o.status !== 'Pagado' && obligationMatchesClient(o, client)
+                    );
                     clientObs.forEach(o => { if (o.period) periodsSet.add(o.period); });
                     const subtotal = clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
                     total += subtotal;
@@ -2848,9 +2895,12 @@
                     periodDisplay = Array.from(periodsSet).join(', ');
                 }
             } else {
-                const clientObj = clients.find(c => c.name === safeName);
-                const clientRif = clientObj ? clientObj.rif : (obligations.find(o => o.clientName === safeName)?.rif || 'J-S/N');
-                const clientObs = obligations.filter(o => o.clientName === safeName && o.status !== 'Pagado');
+                const clientObj = clients.find(c => normalizeSearchText(c.name) === targetNorm) || resolveMatchingClient('', safeName);
+                const clientRif = clientObj ? clientObj.rif : (obligations.find(o => normalizeSearchText(o.clientName) === targetNorm)?.rif || 'J-S/N');
+                const matchRef = clientObj || { name: safeName, rif: clientRif };
+                const clientObs = obligations.filter(o =>
+                    o.status !== 'Pagado' && obligationMatchesClient(o, matchRef)
+                );
                 total = clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
 
                 const periodsSet = new Set(clientObs.map(o => o.period).filter(Boolean));
@@ -2858,7 +2908,7 @@
                 else if (periodsSet.size > 1) periodDisplay = Array.from(periodsSet).join(', ');
 
                 companyBlocks.push({
-                    clientName: safeName,
+                    clientName: clientObj?.name || safeName,
                     clientRif,
                     hasObligations: clientObs.length > 0,
                     rows: clientObs.map(o => ({
@@ -3461,15 +3511,18 @@
 
             const gList = document.getElementById('groups-list');
             if(gList) {
-                gList.innerHTML = groups.map(g => `
-                    <div class="bg-white p-4 rounded-2xl border border-slate-200 flex justify-between items-center text-sm">
-                        <div>
-                            <span class="font-semibold text-slate-900">${escapeHtmlText(g.name)}</span>
-                            <div class="text-xs text-slate-500 mt-0.5">${clients.filter(c => c.group === g.name).length} empresa(s) asociada(s)</div>
+                gList.innerHTML = groups.map(g => {
+                    const gNorm = normalizeSearchText(g.name);
+                    return `
+                        <div class="bg-white p-4 rounded-2xl border border-slate-200 flex justify-between items-center text-sm">
+                            <div>
+                                <span class="font-semibold text-slate-900">${escapeHtmlText(g.name)}</span>
+                                <div class="text-xs text-slate-500 mt-0.5">${clients.filter(c => normalizeSearchText(c.group || '') === gNorm).length} empresa(s) asociada(s)</div>
+                            </div>
+                            <button onclick="deleteGroup(${g.id})" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-xl text-xs font-medium transition">Eliminar</button>
                         </div>
-                        <button onclick="deleteGroup(${g.id})" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-xl text-xs font-medium transition">Eliminar</button>
-                    </div>
-                `).join('');
+                    `;
+                }).join('');
             }
 
             const groupOptions = '<option value="">Sin grupo</option>' + groups.map(g => `<option value="${escapeHtmlText(g.name)}">${escapeHtmlText(g.name)}</option>`).join('');
