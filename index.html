@@ -153,10 +153,10 @@
                         <button onclick="switchTab('consult')" class="text-left bg-slate-50/70 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 p-5 rounded-2xl transition group space-y-2">
                             <div class="flex items-center justify-between">
                                 <span class="text-2xl">🧾</span>
-                                <span class="text-[11px] bg-white text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-full font-medium">PNG B/N</span>
+                                <span class="text-[11px] bg-white text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-full font-medium">PNG</span>
                             </div>
                             <div class="text-sm font-semibold text-slate-900">Consultar y Generar Recibos</div>
-                            <p class="text-xs text-slate-500 leading-relaxed">Revisar saldos por empresa o grupo y descargar recibos en blanco y negro.</p>
+                            <p class="text-xs text-slate-500 leading-relaxed">Revisar saldos por empresa o grupo y descargar recibos en formato relación de obligaciones.</p>
                         </button>
 
                         <button onclick="switchTab('parafiscales')" class="text-left bg-slate-50/70 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 p-5 rounded-2xl transition group space-y-2">
@@ -2216,8 +2216,8 @@
             let html = `
                 <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
                     <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-3">
-                        <span class="font-bold text-slate-900 text-base">${clientName}</span>
-                        <button onclick="downloadImageReceipt('${clientName}', false)" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-medium transition">Descargar Recibo (PNG)</button>
+                        <span class="font-bold text-slate-900 text-base">${escapeHtmlText(clientName)}</span>
+                        <button onclick="downloadImageReceipt(${JSON.stringify(clientName)}, false)" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-medium transition">Descargar Recibo (PNG)</button>
                     </div>
                     <div class="space-y-3">
             `;
@@ -2227,7 +2227,7 @@
                 for (const [catName, catData] of Object.entries(byCat)) {
                     html += `<div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
                         <div class="flex justify-between items-center text-xs">
-                            <span class="font-semibold text-slate-800">${catName}</span>
+                            <span class="font-semibold text-slate-800">${escapeHtmlText(catName)}</span>
                             <span class="font-mono font-semibold text-slate-800">Bs. ${formatCurrency(catData.subtotal)}</span>
                         </div>
                         <div class="divide-y divide-slate-200">`;
@@ -2235,8 +2235,8 @@
                         html += `
                             <div class="py-2 flex justify-between items-start gap-3 text-xs">
                                 <div>
-                                    <div class="font-medium text-slate-900">${o.taxType}</div>
-                                    <div class="text-[11px] text-slate-500">${o.period} · Vence ${formatDate(o.dueDate)}</div>
+                                    <div class="font-medium text-slate-900">${escapeHtmlText(o.taxType)}</div>
+                                    <div class="text-[11px] text-slate-500">${escapeHtmlText(o.period)} · Vence ${formatDate(o.dueDate)}</div>
                                 </div>
                                 <span class="font-mono font-semibold text-slate-900 shrink-0">Bs. ${o.amountStr}</span>
                             </div>
@@ -2279,8 +2279,8 @@
             let html = `
                 <div class="space-y-4">
                     <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-3">
-                        <div class="text-base font-bold text-slate-900">${groupName}</div>
-                        <button onclick="downloadImageReceipt('${groupName}', true)" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-medium transition">Descargar Recibo del Grupo (PNG)</button>
+                        <div class="text-base font-bold text-slate-900">${escapeHtmlText(groupName)}</div>
+                        <button onclick="downloadImageReceipt(${JSON.stringify(groupName)}, true)" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-medium transition">Descargar Recibo del Grupo (PNG)</button>
                     </div>
             `;
 
@@ -2296,25 +2296,25 @@
                 html += `
                     <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
                         <div class="flex flex-wrap justify-between items-center gap-2">
-                            <div class="font-semibold text-slate-900 text-sm">${client.name}</div>
+                            <div class="font-semibold text-slate-900 text-sm">${escapeHtmlText(client.name)}</div>
                             <div class="flex items-center gap-2.5">
                                 <span class="font-mono text-xs font-semibold text-slate-800">Bs. ${formatCurrency(clientTotal)}</span>
-                                ${clientObs.length > 0 ? `<button onclick="downloadImageReceipt('${client.name}', false)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">PNG</button>` : ''}
+                                ${clientObs.length > 0 ? `<button onclick="downloadImageReceipt(${JSON.stringify(client.name)}, false)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">PNG</button>` : ''}
                             </div>
                         </div>
                 `;
                 for (const [catName, catData] of Object.entries(byCat)) {
                     html += `<div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1.5">
                         <div class="flex justify-between items-center text-[11px] font-semibold text-slate-700">
-                            <span>${catName}</span>
+                            <span>${escapeHtmlText(catName)}</span>
                             <span class="font-mono text-slate-800">Bs. ${formatCurrency(catData.subtotal)}</span>
                         </div>`;
                     catData.items.forEach(o => {
                         html += `
                             <div class="flex justify-between items-start gap-2 text-slate-700 text-xs pt-1 border-t border-slate-200">
                                 <div>
-                                    <span class="font-medium text-slate-900">${o.taxType}</span>
-                                    <span class="block text-[11px] text-slate-500">${o.period} · Vence ${formatDate(o.dueDate)}</span>
+                                    <span class="font-medium text-slate-900">${escapeHtmlText(o.taxType)}</span>
+                                    <span class="block text-[11px] text-slate-500">${escapeHtmlText(o.period)} · Vence ${formatDate(o.dueDate)}</span>
                                 </div>
                                 <span class="font-mono text-slate-900 font-semibold shrink-0">Bs. ${o.amountStr}</span>
                             </div>
@@ -2328,7 +2328,7 @@
             let catSummaryHtml = '';
             for (const [catName, catSum] of Object.entries(groupCatTotals)) {
                 catSummaryHtml += `<div class="text-xs text-slate-700 flex justify-between">
-                    <span>${catName}</span>
+                    <span>${escapeHtmlText(catName)}</span>
                     <span class="font-mono font-medium text-slate-900">Bs. ${formatCurrency(catSum)}</span>
                 </div>`;
             }
@@ -2607,284 +2607,386 @@
             return displayText + '...';
         }
 
-        function computeCompanyCardHeight(item) {
-            let h = 34;
-            if (!item.hasObligations) {
-                h += 28;
+        function drawExecutiveBanner(ctx, canvasWidth, docTitleText) {
+            const bannerH = 92;
+            const splitX = Math.round(canvasWidth * 0.62);
+
+            ctx.save();
+            ctx.fillStyle = '#142842';
+            ctx.fillRect(0, 0, canvasWidth, bannerH);
+
+            ctx.fillStyle = '#2c688a';
+            ctx.beginPath();
+            ctx.moveTo(splitX, 0);
+            ctx.lineTo(canvasWidth, 0);
+            ctx.lineTo(canvasWidth, bannerH);
+            ctx.lineTo(splitX - 28, bannerH);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 26px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('LEGAL Y CONTABLE, S.C.', 40, bannerH / 2);
+
+            const titleLines = String(docTitleText || 'RELACIÓN DE OBLIGACIONES').split('\n');
+            ctx.font = '800 22px sans-serif';
+            ctx.textAlign = 'right';
+            if (titleLines.length === 1) {
+                ctx.fillText(titleLines[0], canvasWidth - 40, bannerH / 2);
             } else {
-                item.categories.forEach(cat => {
-                    h += 22;
-                    h += (cat.items.length * 24);
-                    h += 22;
-                });
+                ctx.fillText(titleLines[0], canvasWidth - 40, bannerH / 2 - 13);
+                ctx.fillText(titleLines[1], canvasWidth - 40, bannerH / 2 + 13);
             }
-            h += 32;
-            return h;
+            ctx.textBaseline = 'alphabetic';
+            ctx.restore();
+            return bannerH;
+        }
+
+        function drawExecutiveBottomBar(ctx, canvasWidth, canvasHeight) {
+            const barH = 22;
+            const topY = canvasHeight - barH;
+            const splitX = Math.round(canvasWidth * 0.36);
+
+            ctx.save();
+            ctx.fillStyle = '#142842';
+            ctx.fillRect(0, topY, canvasWidth, barH);
+
+            ctx.fillStyle = '#2c688a';
+            ctx.beginPath();
+            ctx.moveTo(splitX + 14, topY);
+            ctx.lineTo(canvasWidth, topY);
+            ctx.lineTo(canvasWidth, canvasHeight);
+            ctx.lineTo(splitX, canvasHeight);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function computeStatementTableHeight(companyBlock) {
+            const titleH = 28;
+            const theadH = 34;
+            const rowH = 32;
+            const rowsCount = (!companyBlock.hasObligations || companyBlock.rows.length === 0)
+                ? 1
+                : companyBlock.rows.length;
+            const subtotalH = 34;
+            return titleH + theadH + (rowsCount * rowH) + subtotalH + 22;
         }
 
         function downloadImageReceipt(name, isGroup = false) {
             let total = 0;
-            let structuredItems = [];
-            const generalCategoryTotals = {};
+            let companyBlocks = [];
+            let periodDisplay = 'Todos / Vigente';
 
             if (isGroup) {
-                const groupClients = clients.filter(c => c.group === name);
-                groupClients.forEach(client => {
+                const scopedClients = clients.filter(c => c.group === name);
+                const periodsSet = new Set();
+
+                scopedClients.forEach(client => {
                     const clientObs = obligations.filter(o => o.clientName === client.name && o.status !== 'Pagado');
-                    if (clientObs.length === 0) return;
+                    clientObs.forEach(o => { if (o.period) periodsSet.add(o.period); });
+                    const subtotal = clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
+                    total += subtotal;
 
-                    const clientSubtotal = clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
-                    total += clientSubtotal;
-
-                    const byCatMap = groupObligationsByCategory(clientObs);
-                    const categoriesArr = Object.entries(byCatMap).map(([catName, data]) => {
-                        generalCategoryTotals[catName] = (generalCategoryTotals[catName] || 0) + data.subtotal;
-                        return { catName, items: data.items, subtotal: data.subtotal };
-                    });
-
-                    structuredItems.push({
+                    companyBlocks.push({
                         clientName: client.name,
                         clientRif: client.rif || 'J-S/N',
-                        categories: categoriesArr,
-                        hasObligations: true,
-                        subtotal: clientSubtotal
+                        hasObligations: clientObs.length > 0,
+                        rows: clientObs.map(o => ({
+                            taxType: o.taxType || 'Obligación',
+                            category: o.category || 'General',
+                            dueDate: o.dueDate ? formatDate(o.dueDate) : 'N/A',
+                            status: o.status || 'Por Pagar',
+                            amountStr: o.amountStr || '0,00'
+                        })),
+                        subtotal
                     });
                 });
+
+                if (periodsSet.size === 1) {
+                    periodDisplay = Array.from(periodsSet)[0];
+                } else if (periodsSet.size > 1) {
+                    periodDisplay = Array.from(periodsSet).join(', ');
+                }
             } else {
                 const clientObj = clients.find(c => c.name === name);
                 const clientRif = clientObj ? clientObj.rif : (obligations.find(o => o.clientName === name)?.rif || 'J-S/N');
                 const clientObs = obligations.filter(o => o.clientName === name && o.status !== 'Pagado');
                 total = clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
 
-                const byCatMap = groupObligationsByCategory(clientObs);
-                const categoriesArr = Object.entries(byCatMap).map(([catName, data]) => {
-                    generalCategoryTotals[catName] = (generalCategoryTotals[catName] || 0) + data.subtotal;
-                    return { catName, items: data.items, subtotal: data.subtotal };
-                });
+                const periodsSet = new Set(clientObs.map(o => o.period).filter(Boolean));
+                if (periodsSet.size === 1) periodDisplay = Array.from(periodsSet)[0];
+                else if (periodsSet.size > 1) periodDisplay = Array.from(periodsSet).join(', ');
 
-                structuredItems.push({
+                companyBlocks.push({
                     clientName: name,
-                    clientRif: clientRif,
-                    categories: categoriesArr,
+                    clientRif,
                     hasObligations: clientObs.length > 0,
+                    rows: clientObs.map(o => ({
+                        taxType: o.taxType || 'Obligación',
+                        category: o.category || 'General',
+                        dueDate: o.dueDate ? formatDate(o.dueDate) : 'N/A',
+                        status: o.status || 'Por Pagar',
+                        amountStr: o.amountStr || '0,00'
+                    })),
                     subtotal: total
                 });
             }
 
             const canvasWidth = 1400;
             const marginX = 40;
-            const colGap = 24;
-            const colWidth = isGroup ? (canvasWidth - marginX * 2 - colGap) / 2 : (canvasWidth - marginX * 2);
+            const tableWidth = canvasWidth - marginX * 2;
+            const headerSectionH = 210;
 
-            let rowsHeight = 0;
-            if (isGroup) {
-                if (structuredItems.length === 0) {
-                    rowsHeight = 68;
-                } else {
-                    for (let i = 0; i < structuredItems.length; i += 2) {
-                        const hLeft = computeCompanyCardHeight(structuredItems[i]);
-                        const hRight = (i + 1 < structuredItems.length) ? computeCompanyCardHeight(structuredItems[i + 1]) : 0;
-                        rowsHeight += Math.max(hLeft, hRight) + 20;
-                    }
-                }
+            let blocksH = 0;
+            if (companyBlocks.length === 0) {
+                blocksH = 76;
             } else {
-                rowsHeight = computeCompanyCardHeight(structuredItems[0]) + 16;
+                companyBlocks.forEach(blk => {
+                    blocksH += computeStatementTableHeight(blk);
+                });
             }
 
-            const generalCatEntries = Object.entries(generalCategoryTotals);
-            const summaryBoxHeight = 82 + (generalCatEntries.length * 24);
-            const headerOffset = isGroup ? 276 : 294;
-
+            const summaryRowsH = 3 * 36;
+            const bottomPadH = 66;
             const canvas = document.createElement('canvas');
             canvas.width = canvasWidth;
-            canvas.height = headerOffset + rowsHeight + summaryBoxHeight + 45;
+            canvas.height = headerSectionH + blocksH + summaryRowsH + bottomPadH;
             const ctx = canvas.getContext('2d');
 
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-            ctx.strokeStyle = '#111827';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(16, 16, canvas.width - 32, canvas.height - 32);
+            const bannerBottom = drawExecutiveBanner(ctx, canvasWidth, 'RELACIÓN DE\nOBLIGACIONES');
 
-            drawCompanyLogoOnCanvas(ctx, canvas.width / 2, 26);
+            // Cuadro de metadatos superior derecho estilo relación ejecutiva
+            const boxW = 620;
+            const boxH = 68;
+            const boxX = canvasWidth - marginX - boxW;
+            const boxY = bannerBottom + 20;
+            const midX = boxX + boxW / 2;
+            const midY = boxY + boxH / 2;
 
-            ctx.fillStyle = '#000000';
-            ctx.font = '14px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('Control Tributario y Parafiscal - Detalle de Conceptos por Categoría', canvas.width / 2, 128);
-
-            ctx.strokeStyle = '#111827';
+            ctx.strokeStyle = '#1e293b';
             ctx.lineWidth = 1.5;
+            ctx.strokeRect(boxX, boxY, boxW, boxH);
             ctx.beginPath();
-            ctx.moveTo(marginX, 146);
-            ctx.lineTo(canvas.width - marginX, 146);
+            ctx.moveTo(midX, boxY);
+            ctx.lineTo(midX, boxY + boxH);
+            ctx.moveTo(boxX, midY);
+            ctx.lineTo(boxX + boxW, midY);
             ctx.stroke();
 
-            ctx.fillStyle = '#000000';
-            ctx.font = 'bold 16px sans-serif';
+            const nowStamp = new Date();
+            const controlCode = `REL-${nowStamp.getFullYear()}-${String(nowStamp.getMonth() + 1).padStart(2, '0')}${String(nowStamp.getDate()).padStart(2, '0')}`;
+            const statusText = total > 0 ? 'Pendiente' : 'Al día';
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = '14px sans-serif';
             ctx.textAlign = 'left';
-            ctx.fillText(`${isGroup ? 'Grupo Corporativo:' : 'Cliente:'} ${name}`, marginX, 180);
+            ctx.fillText(`Control: `, boxX + 14, boxY + 22);
+            ctx.font = 'bold 14px sans-serif';
+            ctx.fillText(controlCode, boxX + 74, boxY + 22);
 
-            if (!isGroup && structuredItems[0].clientRif) {
-                ctx.fillStyle = '#000000';
-                ctx.font = 'bold 14px monospace';
-                ctx.fillText(`RIF: ${structuredItems[0].clientRif}`, marginX, 202);
-            }
+            ctx.font = '14px sans-serif';
+            ctx.fillText(`Periodo: `, midX + 14, boxY + 22);
+            ctx.font = 'bold 14px sans-serif';
+            ctx.fillText(fitTextToMaxWidth(ctx, periodDisplay, boxW / 2 - 84), midX + 74, boxY + 22);
 
-            ctx.font = '13px sans-serif';
-            ctx.fillStyle = '#000000';
-            ctx.fillText(`Fecha de Emisión: ${formatDate(new Date().toISOString().split('T')[0])}`, marginX, isGroup ? 204 : 224);
+            ctx.font = '14px sans-serif';
+            ctx.fillText(`${isGroup ? 'Grupo' : 'Cliente'}: `, boxX + 14, midY + 22);
+            ctx.font = 'bold 14px sans-serif';
+            ctx.fillText(fitTextToMaxWidth(ctx, String(name || '').toUpperCase(), boxW / 2 - 88), boxX + 78, midY + 22);
 
-            ctx.fillStyle = '#000000';
-            ctx.font = 'bold 13px sans-serif';
-            ctx.fillText('CONCEPTOS PENDIENTES POR EMPRESA Y CATEGORÍA:', marginX, isGroup ? 248 : 266);
+            ctx.font = '14px sans-serif';
+            ctx.fillText(`Estatus: `, midX + 14, midY + 22);
+            ctx.font = 'bold 14px sans-serif';
+            ctx.fillStyle = total > 0 ? '#b45309' : '#0f766e';
+            ctx.fillText(statusText, midX + 74, midY + 22);
 
-            let currentRowY = headerOffset;
+            // Columnas de cada tabla por empresa
+            const colWidths = [
+                Math.round(tableWidth * 0.42), // OBLIGACIÓN
+                Math.round(tableWidth * 0.17), // CATEGORÍA
+                Math.round(tableWidth * 0.13), // VENCE
+                Math.round(tableWidth * 0.13), // ESTATUS
+                tableWidth - Math.round(tableWidth * 0.85) // MONTO Bs.
+            ];
 
-            const drawCompanyCard = (item, cardX, cardY, cardW, cardH) => {
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(cardX, cardY, cardW, cardH);
-                ctx.strokeStyle = '#111827';
-                ctx.lineWidth = 1.5;
-                ctx.strokeRect(cardX, cardY, cardW, cardH);
+            let y = boxY + boxH + 22;
 
-                let y = cardY + 24;
-                ctx.fillStyle = '#000000';
-                ctx.font = 'bold 15px sans-serif';
+            if (companyBlocks.length === 0) {
+                ctx.fillStyle = '#475569';
+                ctx.font = 'italic 15px sans-serif';
                 ctx.textAlign = 'left';
-                const companyHeader = fitTextToMaxWidth(ctx, `• Empresa: ${item.clientName} (${item.clientRif})`, cardW - 32);
-                ctx.fillText(companyHeader, cardX + 16, y);
-                y += 24;
+                ctx.fillText('No hay empresas registradas en este grupo.', marginX, y + 24);
+                y += 76;
+            } else {
+                companyBlocks.forEach(blk => {
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = 'bold 16px sans-serif';
+                    ctx.textAlign = 'left';
+                    const companyTitle = fitTextToMaxWidth(
+                        ctx,
+                        `• Empresa: ${blk.clientName} (${blk.clientRif || 'J-S/N'})`,
+                        tableWidth
+                    );
+                    ctx.fillText(companyTitle, marginX, y + 18);
+                    y += 28;
 
-                if (!item.hasObligations) {
-                    ctx.fillStyle = '#000000';
-                    ctx.font = 'italic 13px sans-serif';
-                    ctx.fillText('Sin obligaciones pendientes', cardX + 28, y);
-                    y += 26;
-                } else {
-                    item.categories.forEach(cat => {
-                        ctx.fillStyle = '#000000';
-                        ctx.font = 'bold 13px sans-serif';
-                        ctx.textAlign = 'left';
-                        ctx.fillText(`Categoría: ${cat.catName}`, cardX + 24, y);
-                        y += 20;
+                    const theadH = 34;
+                    ctx.fillStyle = '#1d3c63';
+                    ctx.fillRect(marginX, y, tableWidth, theadH);
+                    ctx.strokeStyle = '#142842';
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeRect(marginX, y, tableWidth, theadH);
 
-                        cat.items.forEach(o => {
-                            const amountLabel = `Bs. ${o.amountStr}`;
-                            ctx.font = 'bold 14px monospace';
-                            const amountWidth = ctx.measureText(amountLabel).width;
-                            const maxConceptWidth = cardW - 60 - amountWidth;
-
-                            ctx.fillStyle = '#000000';
-                            ctx.font = '13px sans-serif';
+                    const headers = ['OBLIGACIÓN', 'CATEGORÍA', 'VENCE', 'ESTATUS', 'MONTO Bs.'];
+                    let cx = marginX;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 13px sans-serif';
+                    headers.forEach((hText, idx) => {
+                        const cw = colWidths[idx];
+                        if (idx > 0) {
+                            ctx.strokeStyle = '#ffffff';
+                            ctx.lineWidth = 1;
+                            ctx.beginPath();
+                            ctx.moveTo(cx, y);
+                            ctx.lineTo(cx, y + theadH);
+                            ctx.stroke();
+                        }
+                        if (idx === 0) {
                             ctx.textAlign = 'left';
-                            const rawLine = `${o.taxType} | Periodo: ${o.period} | Vence: ${formatDate(o.dueDate)}`;
-                            ctx.fillText(fitTextToMaxWidth(ctx, rawLine, maxConceptWidth), cardX + 34, y);
+                            ctx.fillText(hText, cx + 12, y + 22);
+                        } else {
+                            ctx.textAlign = 'center';
+                            ctx.fillText(hText, cx + cw / 2, y + 22);
+                        }
+                        cx += cw;
+                    });
+                    y += theadH;
 
-                            ctx.fillStyle = '#000000';
-                            ctx.font = 'bold 14px monospace';
-                            ctx.textAlign = 'right';
-                            ctx.fillText(amountLabel, cardX + cardW - 18, y);
-                            ctx.textAlign = 'left';
+                    const rowH = 32;
+                    const dataRows = (!blk.hasObligations || blk.rows.length === 0)
+                        ? [{ empty: true }]
+                        : blk.rows;
 
-                            y += 24;
+                    dataRows.forEach((r, rIdx) => {
+                        const isAlt = rIdx % 2 === 1;
+                        ctx.fillStyle = r.empty ? '#ffffff' : (isAlt ? '#f8fafc' : '#ffffff');
+                        ctx.fillRect(marginX, y, tableWidth, rowH);
+
+                        ctx.strokeStyle = '#cbd5e1';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(marginX, y, tableWidth, rowH);
+
+                        let cellX = marginX;
+                        colWidths.forEach((cw, cIdx) => {
+                            if (cIdx > 0) {
+                                ctx.beginPath();
+                                ctx.moveTo(cellX, y);
+                                ctx.lineTo(cellX, y + rowH);
+                                ctx.stroke();
+                            }
+                            cellX += cw;
                         });
 
-                        ctx.fillStyle = '#000000';
-                        ctx.font = 'bold 12px sans-serif';
-                        ctx.textAlign = 'right';
-                        ctx.fillText(`Subtotal ${cat.catName}: Bs. ${formatCurrency(cat.subtotal)}`, cardX + cardW - 18, y);
-                        ctx.textAlign = 'left';
+                        if (r.empty) {
+                            ctx.fillStyle = '#64748b';
+                            ctx.font = 'italic 13.5px sans-serif';
+                            ctx.textAlign = 'left';
+                            ctx.fillText('Sin obligaciones pendientes', marginX + 12, y + 21);
+                        } else {
+                            ctx.fillStyle = '#0f172a';
+                            ctx.font = '13.5px sans-serif';
+                            ctx.textAlign = 'left';
+                            ctx.fillText(fitTextToMaxWidth(ctx, r.taxType, colWidths[0] - 20), marginX + 12, y + 21);
 
-                        y += 22;
-                    });
-                }
+                            ctx.textAlign = 'center';
+                            ctx.fillText(fitTextToMaxWidth(ctx, r.category, colWidths[1] - 12), marginX + colWidths[0] + colWidths[1] / 2, y + 21);
 
-                ctx.fillStyle = '#000000';
-                ctx.font = 'bold 14px sans-serif';
-                ctx.textAlign = 'right';
-                ctx.fillText(`Subtotal Empresa: Bs. ${formatCurrency(item.subtotal)}`, cardX + cardW - 18, y);
-                ctx.textAlign = 'left';
-            };
+                            ctx.font = '13px monospace';
+                            ctx.fillText(r.dueDate, marginX + colWidths[0] + colWidths[1] + colWidths[2] / 2, y + 21);
 
-            if (isGroup) {
-                if (structuredItems.length === 0) {
-                    ctx.fillStyle = '#000000';
-                    ctx.font = 'italic 14px sans-serif';
-                    ctx.textAlign = 'left';
-                    ctx.fillText('No hay empresas con obligaciones pendientes en este grupo.', marginX, currentRowY + 26);
-                    currentRowY += 68;
-                } else {
-                    for (let i = 0; i < structuredItems.length; i += 2) {
-                        const leftItem = structuredItems[i];
-                        const rightItem = (i + 1 < structuredItems.length) ? structuredItems[i + 1] : null;
-                        const hLeft = computeCompanyCardHeight(leftItem);
-                        const hRight = rightItem ? computeCompanyCardHeight(rightItem) : 0;
-                        const rowH = Math.max(hLeft, hRight);
+                            ctx.font = '13.5px sans-serif';
+                            ctx.fillText(r.status, marginX + colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3] / 2, y + 21);
 
-                        drawCompanyCard(leftItem, marginX, currentRowY, colWidth, rowH);
-                        if (rightItem) {
-                            drawCompanyCard(rightItem, marginX + colWidth + colGap, currentRowY, colWidth, rowH);
+                            ctx.font = 'bold 14px monospace';
+                            ctx.textAlign = 'right';
+                            const amountX = canvasWidth - marginX - 14;
+                            ctx.fillText(r.amountStr, amountX, y + 21);
                         }
+                        y += rowH;
+                    });
 
-                        currentRowY += rowH + 20;
-                    }
-                }
-            } else {
-                const singleItem = structuredItems[0];
-                const singleH = computeCompanyCardHeight(singleItem);
-                drawCompanyCard(singleItem, marginX, currentRowY, colWidth, singleH);
-                currentRowY += singleH + 16;
+                    // Fila Subtotal Empresa
+                    const subH = 34;
+                    const leftSubW = colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3];
+                    const rightSubW = colWidths[4];
+
+                    ctx.fillStyle = '#eef2f6';
+                    ctx.fillRect(marginX, y, leftSubW, subH);
+                    ctx.fillRect(marginX + leftSubW, y, rightSubW, subH);
+
+                    ctx.strokeStyle = '#94a3b8';
+                    ctx.lineWidth = 1.2;
+                    ctx.strokeRect(marginX, y, leftSubW, subH);
+                    ctx.strokeRect(marginX + leftSubW, y, rightSubW, subH);
+
+                    ctx.fillStyle = '#142842';
+                    ctx.font = 'bold 14px sans-serif';
+                    ctx.textAlign = 'left';
+                    ctx.fillText('Subtotal Empresa', marginX + 12, y + 22);
+
+                    ctx.font = 'bold 14.5px monospace';
+                    ctx.textAlign = 'right';
+                    ctx.fillText(formatCurrency(blk.subtotal), canvasWidth - marginX - 14, y + 22);
+
+                    y += subH + 22;
+                });
             }
 
-            currentRowY += 4;
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(marginX, currentRowY, canvasWidth - marginX * 2, summaryBoxHeight);
-            ctx.strokeStyle = '#111827';
-            ctx.lineWidth = 2;
-            ctx.strokeRect(marginX, currentRowY, canvasWidth - marginX * 2, summaryBoxHeight);
+            // Bloque inferior derecho de totales consolidados
+            const sumBoxW = 540;
+            const sumLabelW = 310;
+            const sumValW = sumBoxW - sumLabelW;
+            const sumRowH = 36;
+            const sumX = canvasWidth - marginX - sumBoxW;
+            let sumY = y + 4;
 
-            let summaryY = currentRowY + 26;
-            ctx.fillStyle = '#000000';
-            ctx.font = 'bold 13px sans-serif';
-            ctx.textAlign = 'left';
-            ctx.fillText(isGroup ? 'RESUMEN GENERAL DEL GRUPO POR CATEGORÍA' : 'RESUMEN GENERAL POR CATEGORÍA', marginX + 24, summaryY);
-            summaryY += 22;
+            const summaryLines = [
+                { label: 'DECLARADO / POR PAGAR', val: formatCurrency(total), isTotal: false },
+                { label: 'POR DECLARAR', val: formatCurrency(0), isTotal: false },
+                { label: isGroup ? 'TOTAL GRUPO Bs.' : 'TOTAL A PAGAR Bs.', val: formatCurrency(total), isTotal: true }
+            ];
 
-            generalCatEntries.forEach(([catName, catAmount]) => {
-                ctx.fillStyle = '#000000';
-                ctx.font = '14px sans-serif';
+            summaryLines.forEach(sLine => {
+                ctx.fillStyle = sLine.isTotal ? '#142842' : '#ffffff';
+                ctx.fillRect(sumX, sumY, sumBoxW, sumRowH);
+
+                ctx.strokeStyle = sLine.isTotal ? '#142842' : '#64748b';
+                ctx.lineWidth = 1.4;
+                ctx.strokeRect(sumX, sumY, sumLabelW, sumRowH);
+                ctx.strokeRect(sumX + sumLabelW, sumY, sumValW, sumRowH);
+
+                ctx.fillStyle = sLine.isTotal ? '#ffffff' : '#0f172a';
+                ctx.font = sLine.isTotal ? 'bold 15px sans-serif' : 'bold 13.5px sans-serif';
                 ctx.textAlign = 'left';
-                ctx.fillText(`${catName}:`, marginX + 24, summaryY);
+                ctx.fillText(sLine.label, sumX + 14, sumY + 23);
 
-                ctx.fillStyle = '#000000';
-                ctx.font = 'bold 15px monospace';
+                ctx.font = sLine.isTotal ? 'bold 16px monospace' : 'bold 14.5px monospace';
                 ctx.textAlign = 'right';
-                ctx.fillText(`Bs. ${formatCurrency(catAmount)}`, canvasWidth - marginX - 24, summaryY);
-                summaryY += 23;
+                ctx.fillText(sLine.val, sumX + sumBoxW - 14, sumY + 23);
+
+                sumY += sumRowH;
             });
 
-            ctx.strokeStyle = '#111827';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.moveTo(marginX + 24, summaryY - 8);
-            ctx.lineTo(canvasWidth - marginX - 24, summaryY - 8);
-            ctx.stroke();
-
-            ctx.fillStyle = '#000000';
-            ctx.font = 'bold 15px sans-serif';
-            ctx.textAlign = 'left';
-            ctx.fillText(isGroup ? 'TOTAL GENERAL DEL GRUPO' : 'TOTAL GENERAL A PAGAR', marginX + 24, summaryY + 12);
-
-            ctx.fillStyle = '#000000';
-            ctx.font = 'bold 24px monospace';
-            ctx.textAlign = 'right';
-            ctx.fillText(`Bs. ${formatCurrency(total)}`, canvasWidth - marginX - 24, summaryY + 15);
-            ctx.textAlign = 'left';
+            drawExecutiveBottomBar(ctx, canvasWidth, canvas.height);
 
             const link = document.createElement('a');
-            link.download = `Recibo_${name.replace(/[^a-zA-Z0-9]/g, '_')}.png`;
+            link.download = `Relacion_Obligaciones_${String(name || 'Recibo').replace(/[^a-zA-Z0-9]/g, '_')}.png`;
             link.href = canvas.toDataURL('image/png');
             link.click();
         }
