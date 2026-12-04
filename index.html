@@ -453,6 +453,32 @@
         </div>
     </div>
 
+    <!-- MODAL DE RESPALDO PARA COMPROBANTE PNG -->
+    <div id="png-preview-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 p-4 flex items-center justify-center">
+        <div class="bg-white rounded-2xl border border-slate-200 max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap justify-between items-center gap-2 bg-slate-50">
+                <div>
+                    <h4 id="png-preview-title" class="text-sm font-bold text-slate-900">Vista previa del comprobante PNG</h4>
+                    <p class="text-[11px] text-slate-500">Si la descarga no inicia, haz clic derecho sobre la imagen → <strong>Guardar imagen como...</strong></p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <a id="png-preview-open-tab" href="#" target="_blank" rel="noopener" class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-3 py-1.5 rounded-xl text-xs font-medium transition">
+                        Abrir en pestaña nueva ↗
+                    </a>
+                    <a id="png-preview-direct-link" href="#" download="Comprobante.png" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-xl text-xs font-medium transition">
+                        Guardar PNG
+                    </a>
+                    <button type="button" onclick="closePngPreviewModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-1.5 rounded-xl text-xs font-semibold transition">
+                        Cerrar
+                    </button>
+                </div>
+            </div>
+            <div class="p-4 overflow-auto bg-slate-100 flex justify-center items-start">
+                <img id="png-preview-img" src="" alt="Comprobante PNG" class="max-w-full h-auto border border-slate-300 bg-white shadow-sm" />
+            </div>
+        </div>
+    </div>
+
     <!-- SCRIPT LÓGICO Y SINCRONIZACIÓN -->
     <script>
         const FIREBASE_URL = "https://control-tributario-e5840-default-rtdb.firebaseio.com";
@@ -2204,148 +2230,6 @@
             return map;
         }
 
-        function handleClientQuery(clientName) {
-            document.getElementById('query-group').value = '';
-            const container = document.getElementById('query-results');
-            if (!clientName) { container.innerHTML = ''; return; }
-
-            const clientObs = obligations.filter(o => o.clientName === clientName && o.status !== 'Pagado');
-            const total = clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
-            const byCat = groupObligationsByCategory(clientObs);
-
-            let html = `
-                <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
-                    <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-3">
-                        <span class="font-bold text-slate-900 text-base">${escapeHtmlText(clientName)}</span>
-                        <button onclick="downloadImageReceipt(${JSON.stringify(clientName)}, false)" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-medium transition">Descargar Recibo (PNG)</button>
-                    </div>
-                    <div class="space-y-3">
-            `;
-            if (clientObs.length === 0) {
-                html += `<p class="text-xs text-slate-500 italic">Sin obligaciones pendientes</p>`;
-            } else {
-                for (const [catName, catData] of Object.entries(byCat)) {
-                    html += `<div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
-                        <div class="flex justify-between items-center text-xs">
-                            <span class="font-semibold text-slate-800">${escapeHtmlText(catName)}</span>
-                            <span class="font-mono font-semibold text-slate-800">Bs. ${formatCurrency(catData.subtotal)}</span>
-                        </div>
-                        <div class="divide-y divide-slate-200">`;
-                    catData.items.forEach(o => {
-                        html += `
-                            <div class="py-2 flex justify-between items-start gap-3 text-xs">
-                                <div>
-                                    <div class="font-medium text-slate-900">${escapeHtmlText(o.taxType)}</div>
-                                    <div class="text-[11px] text-slate-500">${escapeHtmlText(o.period)} · Vence ${formatDate(o.dueDate)}</div>
-                                </div>
-                                <span class="font-mono font-semibold text-slate-900 shrink-0">Bs. ${o.amountStr}</span>
-                            </div>
-                        `;
-                    });
-                    html += `</div></div>`;
-                }
-            }
-            html += `
-                    </div>
-                    <div class="flex justify-between items-center text-slate-900 font-bold text-sm pt-2 border-t border-slate-200">
-                        <span class="text-slate-700 font-semibold">Total pendiente</span>
-                        <span class="font-mono text-base text-slate-900">Bs. ${formatCurrency(total)}</span>
-                    </div>
-                </div>
-            `;
-            container.innerHTML = html;
-        }
-
-        function handleGroupQuery(groupName) {
-            document.getElementById('query-client').value = '';
-            const container = document.getElementById('query-results');
-            if (!groupName) { container.innerHTML = ''; return; }
-
-            const groupClients = clients
-                .filter(c => c.group === groupName)
-                .filter(c => obligations.some(o => o.clientName === c.name && o.status !== 'Pagado'));
-            let groupGrandTotal = 0;
-            const groupCatTotals = {};
-
-            groupClients.forEach(client => {
-                const clientObs = obligations.filter(o => o.clientName === client.name && o.status !== 'Pagado');
-                groupGrandTotal += clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
-                clientObs.forEach(o => {
-                    const cat = o.category || 'Sin categoría';
-                    groupCatTotals[cat] = (groupCatTotals[cat] || 0) + parseToNumber(o.amountStr);
-                });
-            });
-
-            let html = `
-                <div class="space-y-4">
-                    <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-3">
-                        <div class="text-base font-bold text-slate-900">${escapeHtmlText(groupName)}</div>
-                        <button onclick="downloadImageReceipt(${JSON.stringify(groupName)}, true)" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-medium transition">Descargar Recibo del Grupo (PNG)</button>
-                    </div>
-            `;
-
-            if (groupClients.length === 0) {
-                html += `<div class="bg-white p-4 rounded-2xl border border-slate-200 text-slate-500 italic text-xs">No hay empresas con obligaciones pendientes en este grupo</div>`;
-            }
-
-            groupClients.forEach(client => {
-                const clientObs = obligations.filter(o => o.clientName === client.name && o.status !== 'Pagado');
-                const clientTotal = clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
-                const byCat = groupObligationsByCategory(clientObs);
-
-                html += `
-                    <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
-                        <div class="flex flex-wrap justify-between items-center gap-2">
-                            <div class="font-semibold text-slate-900 text-sm">${escapeHtmlText(client.name)}</div>
-                            <div class="flex items-center gap-2.5">
-                                <span class="font-mono text-xs font-semibold text-slate-800">Bs. ${formatCurrency(clientTotal)}</span>
-                                ${clientObs.length > 0 ? `<button onclick="downloadImageReceipt(${JSON.stringify(client.name)}, false)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">PNG</button>` : ''}
-                            </div>
-                        </div>
-                `;
-                for (const [catName, catData] of Object.entries(byCat)) {
-                    html += `<div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1.5">
-                        <div class="flex justify-between items-center text-[11px] font-semibold text-slate-700">
-                            <span>${escapeHtmlText(catName)}</span>
-                            <span class="font-mono text-slate-800">Bs. ${formatCurrency(catData.subtotal)}</span>
-                        </div>`;
-                    catData.items.forEach(o => {
-                        html += `
-                            <div class="flex justify-between items-start gap-2 text-slate-700 text-xs pt-1 border-t border-slate-200">
-                                <div>
-                                    <span class="font-medium text-slate-900">${escapeHtmlText(o.taxType)}</span>
-                                    <span class="block text-[11px] text-slate-500">${escapeHtmlText(o.period)} · Vence ${formatDate(o.dueDate)}</span>
-                                </div>
-                                <span class="font-mono text-slate-900 font-semibold shrink-0">Bs. ${o.amountStr}</span>
-                            </div>
-                        `;
-                    });
-                    html += `</div>`;
-                }
-                html += `</div>`;
-            });
-
-            let catSummaryHtml = '';
-            for (const [catName, catSum] of Object.entries(groupCatTotals)) {
-                catSummaryHtml += `<div class="text-xs text-slate-700 flex justify-between">
-                    <span>${escapeHtmlText(catName)}</span>
-                    <span class="font-mono font-medium text-slate-900">Bs. ${formatCurrency(catSum)}</span>
-                </div>`;
-            }
-
-            html += `
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2">
-                    ${catSummaryHtml}
-                    <div class="flex justify-between items-center font-bold text-slate-900 text-sm pt-2 border-t border-slate-200">
-                        <span>Total del grupo</span>
-                        <span class="font-mono text-base text-slate-900">Bs. ${formatCurrency(groupGrandTotal)}</span>
-                    </div>
-                </div>
-            </div>
-            `;
-            container.innerHTML = html;
-        }
-
         function obligationMatchesYearAndMonth(obligation, selectedYear, selectedMonth) {
             if (!selectedYear && !selectedMonth) return true;
             const periodStr = String(obligation.period || '').trim();
@@ -2415,7 +2299,252 @@
             };
         }
 
-        function downloadPeriodFilteredPng() {
+        function openPngInTabOrModal(dataUrl, fileName) {
+            const win = window.open('', '_blank');
+            if (win && !win.closed) {
+                win.document.open();
+                win.document.write(`
+                    <!DOCTYPE html>
+                    <html lang="es">
+                    <head>
+                        <meta charset="UTF-8">
+                        <title>${escapeHtmlText(fileName)}</title>
+                        <style>
+                            body { margin: 0; padding: 20px; background: #0f172a; font-family: system-ui, sans-serif; color: #f8fafc; text-align: center; }
+                            .bar { margin-bottom: 16px; display: flex; justify-content: center; gap: 12px; align-items: center; flex-wrap: wrap; }
+                            a.btn { background: #2563eb; color: #fff; text-decoration: none; padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; }
+                            span { font-size: 13px; color: #cbd5e1; }
+                            img { max-width: 100%; height: auto; background: #fff; border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+                        </style>
+                    </head>
+                    <body>
+                        <div class="bar">
+                            <a class="btn" href="${dataUrl}" download="${escapeHtmlText(fileName)}">Descargar ${escapeHtmlText(fileName)}</a>
+                            <span>O haz clic derecho en la imagen → <strong>Guardar imagen como...</strong></span>
+                        </div>
+                        <img src="${dataUrl}" alt="${escapeHtmlText(fileName)}" />
+                    </body>
+                    </html>
+                `);
+                win.document.close();
+                return;
+            }
+            showPngPreviewModal(dataUrl, fileName);
+        }
+
+        function showPngPreviewModal(dataUrl, fileName) {
+            const modal = document.getElementById('png-preview-modal');
+            const img = document.getElementById('png-preview-img');
+            const title = document.getElementById('png-preview-title');
+            const directLink = document.getElementById('png-preview-direct-link');
+            const tabLink = document.getElementById('png-preview-open-tab');
+            if (!modal || !img) return;
+
+            img.src = dataUrl;
+            if (title) title.textContent = fileName;
+            if (directLink) {
+                directLink.href = dataUrl;
+                directLink.setAttribute('download', fileName);
+            }
+            if (tabLink) {
+                tabLink.href = dataUrl;
+            }
+            modal.classList.remove('hidden');
+        }
+
+        function closePngPreviewModal() {
+            const modal = document.getElementById('png-preview-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function triggerPngDownload(canvas, fileName, openInNewTab = false) {
+            if (!canvas || typeof canvas.toDataURL !== 'function') {
+                alert('No se pudo generar el lienzo del comprobante.');
+                return;
+            }
+
+            let dataUrl = '';
+            try {
+                dataUrl = canvas.toDataURL('image/png');
+            } catch (err) {
+                console.error('Error al convertir canvas a PNG:', err);
+                alert('No se pudo exportar la imagen PNG.');
+                return;
+            }
+
+            if (openInNewTab) {
+                openPngInTabOrModal(dataUrl, fileName);
+                return;
+            }
+
+            try {
+                const link = document.createElement('a');
+                link.href = dataUrl;
+                link.download = fileName;
+                link.rel = 'noopener';
+                link.style.display = 'none';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            } catch (err) {
+                console.warn('Descarga directa bloqueada, abriendo respaldo:', err);
+            }
+
+            showPngPreviewModal(dataUrl, fileName);
+        }
+
+        function handleClientQuery(clientName) {
+            document.getElementById('query-group').value = '';
+            const container = document.getElementById('query-results');
+            if (!clientName) { container.innerHTML = ''; return; }
+
+            const clientObs = obligations.filter(o => o.clientName === clientName && o.status !== 'Pagado');
+            const total = clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
+            const byCat = groupObligationsByCategory(clientObs);
+
+            let html = `
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+                    <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-3">
+                        <span class="font-bold text-slate-900 text-base">${escapeHtmlText(clientName)}</span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="downloadImageReceipt(${JSON.stringify(clientName)}, false, true)" class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-3.5 py-2 rounded-xl text-xs font-medium transition">Ver PNG ↗</button>
+                            <button onclick="downloadImageReceipt(${JSON.stringify(clientName)}, false, false)" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-medium transition">Descargar Recibo (PNG)</button>
+                        </div>
+                    </div>
+                    <div class="space-y-3">
+            `;
+            if (clientObs.length === 0) {
+                html += `<p class="text-xs text-slate-500 italic">Sin obligaciones pendientes</p>`;
+            } else {
+                for (const [catName, catData] of Object.entries(byCat)) {
+                    html += `<div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="font-semibold text-slate-800">${escapeHtmlText(catName)}</span>
+                            <span class="font-mono font-semibold text-slate-800">Bs. ${formatCurrency(catData.subtotal)}</span>
+                        </div>
+                        <div class="divide-y divide-slate-200">`;
+                    catData.items.forEach(o => {
+                        html += `
+                            <div class="py-2 flex justify-between items-start gap-3 text-xs">
+                                <div>
+                                    <div class="font-medium text-slate-900">${escapeHtmlText(o.taxType)}</div>
+                                    <div class="text-[11px] text-slate-500">${escapeHtmlText(o.period)} · Vence ${formatDate(o.dueDate)}</div>
+                                </div>
+                                <span class="font-mono font-semibold text-slate-900 shrink-0">Bs. ${o.amountStr}</span>
+                            </div>
+                        `;
+                    });
+                    html += `</div></div>`;
+                }
+            }
+            html += `
+                    </div>
+                    <div class="flex justify-between items-center text-slate-900 font-bold text-sm pt-2 border-t border-slate-200">
+                        <span class="text-slate-700 font-semibold">Total pendiente</span>
+                        <span class="font-mono text-base text-slate-900">Bs. ${formatCurrency(total)}</span>
+                    </div>
+                </div>
+            `;
+            container.innerHTML = html;
+        }
+
+        function handleGroupQuery(groupName) {
+            document.getElementById('query-client').value = '';
+            const container = document.getElementById('query-results');
+            if (!groupName) { container.innerHTML = ''; return; }
+
+            const groupClients = clients
+                .filter(c => c.group === groupName)
+                .filter(c => obligations.some(o => o.clientName === c.name && o.status !== 'Pagado'));
+            let groupGrandTotal = 0;
+            const groupCatTotals = {};
+
+            groupClients.forEach(client => {
+                const clientObs = obligations.filter(o => o.clientName === client.name && o.status !== 'Pagado');
+                groupGrandTotal += clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
+                clientObs.forEach(o => {
+                    const cat = o.category || 'Sin categoría';
+                    groupCatTotals[cat] = (groupCatTotals[cat] || 0) + parseToNumber(o.amountStr);
+                });
+            });
+
+            let html = `
+                <div class="space-y-4">
+                    <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-3">
+                        <div class="text-base font-bold text-slate-900">${escapeHtmlText(groupName)}</div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="downloadImageReceipt(${JSON.stringify(groupName)}, true, true)" class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-3.5 py-2 rounded-xl text-xs font-medium transition">Ver PNG ↗</button>
+                            <button onclick="downloadImageReceipt(${JSON.stringify(groupName)}, true, false)" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-medium transition">Descargar Recibo del Grupo (PNG)</button>
+                        </div>
+                    </div>
+            `;
+
+            if (groupClients.length === 0) {
+                html += `<div class="bg-white p-4 rounded-2xl border border-slate-200 text-slate-500 italic text-xs">No hay empresas con obligaciones pendientes en este grupo</div>`;
+            }
+
+            groupClients.forEach(client => {
+                const clientObs = obligations.filter(o => o.clientName === client.name && o.status !== 'Pagado');
+                const clientTotal = clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
+                const byCat = groupObligationsByCategory(clientObs);
+
+                html += `
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                        <div class="flex flex-wrap justify-between items-center gap-2">
+                            <div class="font-semibold text-slate-900 text-sm">${escapeHtmlText(client.name)}</div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono text-xs font-semibold text-slate-800">Bs. ${formatCurrency(clientTotal)}</span>
+                                ${clientObs.length > 0 ? `
+                                    <button onclick="downloadImageReceipt(${JSON.stringify(client.name)}, false, true)" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-2 py-1 rounded-lg text-[11px] font-medium transition">Ver ↗</button>
+                                    <button onclick="downloadImageReceipt(${JSON.stringify(client.name)}, false, false)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">PNG</button>
+                                ` : ''}
+                            </div>
+                        </div>
+                `;
+                for (const [catName, catData] of Object.entries(byCat)) {
+                    html += `<div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1.5">
+                        <div class="flex justify-between items-center text-[11px] font-semibold text-slate-700">
+                            <span>${escapeHtmlText(catName)}</span>
+                            <span class="font-mono text-slate-800">Bs. ${formatCurrency(catData.subtotal)}</span>
+                        </div>`;
+                    catData.items.forEach(o => {
+                        html += `
+                            <div class="flex justify-between items-start gap-2 text-slate-700 text-xs pt-1 border-t border-slate-200">
+                                <div>
+                                    <span class="font-medium text-slate-900">${escapeHtmlText(o.taxType)}</span>
+                                    <span class="block text-[11px] text-slate-500">${escapeHtmlText(o.period)} · Vence ${formatDate(o.dueDate)}</span>
+                                </div>
+                                <span class="font-mono text-slate-900 font-semibold shrink-0">Bs. ${o.amountStr}</span>
+                            </div>
+                        `;
+                    });
+                    html += `</div>`;
+                }
+                html += `</div>`;
+            });
+
+            let catSummaryHtml = '';
+            for (const [catName, catSum] of Object.entries(groupCatTotals)) {
+                catSummaryHtml += `<div class="text-xs text-slate-700 flex justify-between">
+                    <span>${escapeHtmlText(catName)}</span>
+                    <span class="font-mono font-medium text-slate-900">Bs. ${formatCurrency(catSum)}</span>
+                </div>`;
+            }
+
+            html += `
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2">
+                    ${catSummaryHtml}
+                    <div class="flex justify-between items-center font-bold text-slate-900 text-sm pt-2 border-t border-slate-200">
+                        <span>Total del grupo</span>
+                        <span class="font-mono text-base text-slate-900">Bs. ${formatCurrency(groupGrandTotal)}</span>
+                    </div>
+                </div>
+            </div>
+            `;
+            container.innerHTML = html;
+        }
+
+        function downloadPeriodFilteredPng(openInNewTab = false) {
             const { filteredObs, periodLabel, groupText, clientText } = getFilteredPeriodObligations();
             const totalPeriod = filteredObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
 
@@ -2535,7 +2664,7 @@
             ctx.textAlign = 'left';
 
             const fileSlug = `${periodLabel}_${groupText}_${clientText}`.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-            triggerPngDownload(canvas, `Periodos_${fileSlug || 'Consulta'}.png`);
+            triggerPngDownload(canvas, `Periodos_${fileSlug || 'Consulta'}.png`, openInNewTab);
         }
 
         function handlePeriodQuery() {
@@ -2552,9 +2681,12 @@
                             <span class="font-bold text-slate-900 text-base block">${escapeHtmlText(periodLabel)}</span>
                             <span class="text-[11px] text-slate-500">Grupo: <strong class="text-slate-700">${escapeHtmlText(groupText)}</strong> · Cliente: <strong class="text-slate-700">${escapeHtmlText(clientText)}</strong></span>
                         </div>
-                        <div class="flex items-center gap-2.5 shrink-0">
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
                             <span class="text-xs text-slate-500 font-medium">${filteredObs.length} registro(s)</span>
-                            <button type="button" onclick="downloadPeriodFilteredPng()" class="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-medium transition">
+                            <button type="button" onclick="downloadPeriodFilteredPng(true)" class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-3 py-1.5 rounded-xl text-xs font-medium transition">
+                                Ver PNG ↗
+                            </button>
+                            <button type="button" onclick="downloadPeriodFilteredPng(false)" class="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-medium transition">
                                 Descargar PNG
                             </button>
                         </div>
@@ -2593,55 +2725,6 @@
                 </div>
             `;
             container.innerHTML = html;
-        }
-
-        function triggerPngDownload(canvas, fileName) {
-            if (!canvas || typeof canvas.toDataURL !== 'function') {
-                alert('No se pudo generar el lienzo del comprobante.');
-                return;
-            }
-
-            const finishWithUrl = (url, shouldRevoke) => {
-                const link = document.createElement('a');
-                link.href = url;
-                link.download = fileName;
-                link.rel = 'noopener';
-                link.style.display = 'none';
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-
-                if (shouldRevoke) {
-                    setTimeout(() => {
-                        try {
-                            URL.revokeObjectURL(url);
-                        } catch (_) {}
-                    }, 1500);
-                }
-            };
-
-            try {
-                if (typeof canvas.toBlob === 'function') {
-                    canvas.toBlob((blob) => {
-                        if (blob) {
-                            const blobUrl = URL.createObjectURL(blob);
-                            finishWithUrl(blobUrl, true);
-                        } else {
-                            finishWithUrl(canvas.toDataURL('image/png'), false);
-                        }
-                    }, 'image/png');
-                } else {
-                    finishWithUrl(canvas.toDataURL('image/png'), false);
-                }
-            } catch (err) {
-                console.error('Error al exportar el canvas a PNG:', err);
-                try {
-                    finishWithUrl(canvas.toDataURL('image/png'), false);
-                } catch (fallbackErr) {
-                    console.error('Error en respaldo toDataURL:', fallbackErr);
-                    alert('El navegador bloqueó o no pudo exportar la imagen PNG.');
-                }
-            }
         }
 
         function fitTextToMaxWidth(ctx, text, maxWidth) {
@@ -2723,7 +2806,7 @@
             return titleH + theadH + (rowsCount * rowH) + subtotalH + 22;
         }
 
-        function downloadImageReceipt(name, isGroup = false) {
+        function downloadImageReceipt(name, isGroup = false, openInNewTab = false) {
             const safeName = String(name || (isGroup ? 'Grupo' : 'Cliente')).trim();
             let total = 0;
             let companyBlocks = [];
@@ -3038,7 +3121,7 @@
             drawExecutiveBottomBar(ctx, canvasWidth, canvas.height);
 
             const safeFileName = `Relacion_Obligaciones_${safeName.replace(/[^a-zA-Z0-9_-]+/g, '_') || 'Recibo'}.png`;
-            triggerPngDownload(canvas, safeFileName);
+            triggerPngDownload(canvas, safeFileName, openInNewTab);
         }
 
         function getAlertPriorityRank(alertType) {
