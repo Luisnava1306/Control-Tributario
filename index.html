@@ -1407,8 +1407,8 @@
                 const shortTag = tType.startsWith("SPE") ? "SPE" : "SPNE";
                 return `
                     <button type="button" onclick="selectClientSuggestion(${c.id})" class="w-full text-left px-3 py-2 hover:bg-slate-100 transition flex justify-between items-center gap-2 text-xs">
-                        <span class="font-semibold text-slate-900 truncate">${c.name} <span class="text-[10px] font-normal text-slate-500">[${shortTag}]</span></span>
-                        <span class="font-mono text-[11px] text-slate-500 shrink-0">${c.rif || 'S/N'}</span>
+                        <span class="font-semibold text-slate-900 truncate">${escapeHtmlText(c.name)} <span class="text-[10px] font-normal text-slate-500">[${shortTag}]</span></span>
+                        <span class="font-mono text-[11px] text-slate-500 shrink-0">${escapeHtmlText(c.rif || 'S/N')}</span>
                     </button>
                 `;
             }).join('');
@@ -1979,10 +1979,10 @@
                     <div class="bg-white p-4 rounded-2xl border border-slate-200 flex justify-between items-center gap-3 text-sm">
                         <div>
                             <div class="font-semibold text-slate-900 flex flex-wrap items-center gap-2">
-                                <span>${c.name}</span>
+                                <span>${escapeHtmlText(c.name)}</span>
                                 <span class="text-[10px] bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-full font-medium">${shortLabel}${terminal !== null ? ` · Terminal ${terminal}` : ''}</span>
                             </div>
-                            <div class="text-slate-500 text-xs mt-0.5"><span class="font-mono text-slate-800">${c.rif}</span> · ${tType} · ${c.group || 'Sin grupo'} · ${emailLabel}</div>
+                            <div class="text-slate-500 text-xs mt-0.5"><span class="font-mono text-slate-800">${escapeHtmlText(c.rif)}</span> · ${escapeHtmlText(tType)} · ${escapeHtmlText(c.group || 'Sin grupo')} · ${escapeHtmlText(emailLabel)}</div>
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
                             <button onclick="editClient(${c.id})" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-2.5 py-1 rounded-xl text-xs font-medium transition">Editar</button>
@@ -1998,7 +1998,8 @@
                 .replace(/&/g, '&amp;')
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
 
         function toggleMissingPfPopover(event) {
@@ -2151,7 +2152,7 @@
                 ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">` +
                     sortedTaxEntries.map(([tName, sum]) => `
                         <div class="bg-white border border-slate-200 rounded-xl p-3.5 flex justify-between items-center gap-2">
-                            <span class="text-xs font-medium text-slate-700 truncate">${tName}</span>
+                            <span class="text-xs font-medium text-slate-700 truncate">${escapeHtmlText(tName)}</span>
                             <span class="font-mono text-xs font-bold text-slate-900 shrink-0">Bs. ${formatCurrency(sum)}</span>
                         </div>
                     `).join('') +
@@ -2169,12 +2170,12 @@
                     return `
                         <div class="bg-white p-4 rounded-2xl border border-slate-200 flex flex-wrap justify-between items-start gap-3 text-xs">
                             <div class="space-y-0.5">
-                                <div class="font-semibold text-slate-900 text-sm">${o.clientName} <span class="text-[11px] font-mono text-slate-500">(${rifLabel})</span>${grpLabel ? ` · <span class="text-blue-700 font-normal">${grpLabel}</span>` : ''}</div>
-                                <div class="text-slate-700 font-medium">${o.taxType}</div>
-                                <div class="text-[11px] text-slate-500">${o.period || 'N/A'} · Vence ${formatDate(o.dueDate)} · ${o.status}</div>
+                                <div class="font-semibold text-slate-900 text-sm">${escapeHtmlText(o.clientName)} <span class="text-[11px] font-mono text-slate-500">(${escapeHtmlText(rifLabel)})</span>${grpLabel ? ` · <span class="text-blue-700 font-normal">${escapeHtmlText(grpLabel)}</span>` : ''}</div>
+                                <div class="text-slate-700 font-medium">${escapeHtmlText(o.taxType)}</div>
+                                <div class="text-[11px] text-slate-500">${escapeHtmlText(o.period || 'N/A')} · Vence ${formatDate(o.dueDate)} · ${escapeHtmlText(o.status)}</div>
                             </div>
                             <div class="text-right shrink-0 space-y-1.5">
-                                <span class="font-mono text-slate-900 font-bold text-sm block">Bs. ${o.amountStr || '0,00'}</span>
+                                <span class="font-mono text-slate-900 font-bold text-sm block">Bs. ${escapeHtmlText(o.amountStr || '0,00')}</span>
                                 <div class="flex items-center justify-end gap-1.5">
                                     ${o.status !== 'Pagado' ? `<button type="button" onclick="markAsPaid(${o.id})" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">Pagado</button>` : ''}
                                     <button type="button" onclick="editObligation(${o.id})" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">Editar</button>
@@ -2401,14 +2402,15 @@
             const clientObs = obligations.filter(o => o.clientName === clientName && o.status !== 'Pagado');
             const total = clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
             const byCat = groupObligationsByCategory(clientObs);
+            const encodedClient = encodeURIComponent(clientName);
 
             let html = `
                 <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
                     <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-3">
                         <span class="font-bold text-slate-900 text-base">${escapeHtmlText(clientName)}</span>
                         <div class="flex flex-wrap items-center gap-2">
-                            <button onclick="downloadImageReceipt(${JSON.stringify(clientName)}, false, true)" class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-3.5 py-2 rounded-xl text-xs font-medium transition">Ver PNG ↗</button>
-                            <button onclick="downloadImageReceipt(${JSON.stringify(clientName)}, false, false)" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-medium transition">Descargar Recibo (PNG)</button>
+                            <button type="button" onclick="downloadImageReceipt(decodeURIComponent('${encodedClient}'), false, true)" class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-3.5 py-2 rounded-xl text-xs font-medium transition">Ver PNG ↗</button>
+                            <button type="button" onclick="downloadImageReceipt(decodeURIComponent('${encodedClient}'), false, false)" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-medium transition">Descargar Recibo (PNG)</button>
                         </div>
                     </div>
                     <div class="space-y-3">
@@ -2430,7 +2432,7 @@
                                     <div class="font-medium text-slate-900">${escapeHtmlText(o.taxType)}</div>
                                     <div class="text-[11px] text-slate-500">${escapeHtmlText(o.period)} · Vence ${formatDate(o.dueDate)}</div>
                                 </div>
-                                <span class="font-mono font-semibold text-slate-900 shrink-0">Bs. ${o.amountStr}</span>
+                                <span class="font-mono font-semibold text-slate-900 shrink-0">Bs. ${escapeHtmlText(o.amountStr)}</span>
                             </div>
                         `;
                     });
@@ -2468,13 +2470,15 @@
                 });
             });
 
+            const encodedGroup = encodeURIComponent(groupName);
+
             let html = `
                 <div class="space-y-4">
                     <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-3">
                         <div class="text-base font-bold text-slate-900">${escapeHtmlText(groupName)}</div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <button onclick="downloadImageReceipt(${JSON.stringify(groupName)}, true, true)" class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-3.5 py-2 rounded-xl text-xs font-medium transition">Ver PNG ↗</button>
-                            <button onclick="downloadImageReceipt(${JSON.stringify(groupName)}, true, false)" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-medium transition">Descargar Recibo del Grupo (PNG)</button>
+                            <button type="button" onclick="downloadImageReceipt(decodeURIComponent('${encodedGroup}'), true, true)" class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-3.5 py-2 rounded-xl text-xs font-medium transition">Ver PNG ↗</button>
+                            <button type="button" onclick="downloadImageReceipt(decodeURIComponent('${encodedGroup}'), true, false)" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-medium transition">Descargar Recibo del Grupo (PNG)</button>
                         </div>
                     </div>
             `;
@@ -2487,6 +2491,7 @@
                 const clientObs = obligations.filter(o => o.clientName === client.name && o.status !== 'Pagado');
                 const clientTotal = clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
                 const byCat = groupObligationsByCategory(clientObs);
+                const encodedClient = encodeURIComponent(client.name);
 
                 html += `
                     <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
@@ -2495,8 +2500,8 @@
                             <div class="flex items-center gap-2">
                                 <span class="font-mono text-xs font-semibold text-slate-800">Bs. ${formatCurrency(clientTotal)}</span>
                                 ${clientObs.length > 0 ? `
-                                    <button onclick="downloadImageReceipt(${JSON.stringify(client.name)}, false, true)" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-2 py-1 rounded-lg text-[11px] font-medium transition">Ver ↗</button>
-                                    <button onclick="downloadImageReceipt(${JSON.stringify(client.name)}, false, false)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">PNG</button>
+                                    <button type="button" onclick="downloadImageReceipt(decodeURIComponent('${encodedClient}'), false, true)" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-2 py-1 rounded-lg text-[11px] font-medium transition">Ver ↗</button>
+                                    <button type="button" onclick="downloadImageReceipt(decodeURIComponent('${encodedClient}'), false, false)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">PNG</button>
                                 ` : ''}
                             </div>
                         </div>
@@ -2514,7 +2519,7 @@
                                     <span class="font-medium text-slate-900">${escapeHtmlText(o.taxType)}</span>
                                     <span class="block text-[11px] text-slate-500">${escapeHtmlText(o.period)} · Vence ${formatDate(o.dueDate)}</span>
                                 </div>
-                                <span class="font-mono text-slate-900 font-semibold shrink-0">Bs. ${o.amountStr}</span>
+                                <span class="font-mono text-slate-900 font-semibold shrink-0">Bs. ${escapeHtmlText(o.amountStr)}</span>
                             </div>
                         `;
                     });
@@ -2708,7 +2713,7 @@
                                 <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtmlText(o.period || 'N/A')} · ${escapeHtmlText(o.category || 'N/A')} · Vence ${formatDate(o.dueDate)}</div>
                             </div>
                             <div class="text-right shrink-0 space-y-0.5">
-                                <span class="font-mono text-slate-900 font-semibold block">Bs. ${o.amountStr}</span>
+                                <span class="font-mono text-slate-900 font-semibold block">Bs. ${escapeHtmlText(o.amountStr)}</span>
                                 <span class="text-[11px] text-slate-500">${escapeHtmlText(o.status || 'Por pagar')}</span>
                             </div>
                         </div>
@@ -3319,7 +3324,7 @@
                             : `${d.label} (${d.itemCount})`;
                         return `
                             <button type="button" onclick="triggerConsolidatedMailto('${encodedDispatch}')" class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-3 py-1.5 rounded-xl text-xs font-medium transition">
-                                ✉️ Correo ${badgeText}
+                                ✉️ Correo ${escapeHtmlText(badgeText)}
                             </button>
                         `;
                     }).join('');
@@ -3439,12 +3444,12 @@
                         alertsHtml += `
                             <div class="bg-white p-4 rounded-2xl border border-slate-200 flex flex-wrap justify-between items-start gap-4 text-sm min-w-0">
                                 <div class="space-y-1 min-w-0">
-                                    <div class="font-semibold text-slate-900 break-words">${item.clientName} · <span class="text-xs font-medium text-amber-700">${item.alertType}</span>${item.group ? ` · <span class="text-xs text-blue-700">${item.group}</span>` : ''}</div>
-                                    <div class="text-slate-700 text-xs">${item.taxType}</div>
-                                    <div class="text-[11px] text-slate-500">${item.period} · Vence ${formatDate(item.dueDate)} · ${item.status}${item.clientEmail ? ` · ${item.clientEmail}` : ''}</div>
+                                    <div class="font-semibold text-slate-900 break-words">${escapeHtmlText(item.clientName)} · <span class="text-xs font-medium text-amber-700">${escapeHtmlText(item.alertType)}</span>${item.group ? ` · <span class="text-xs text-blue-700">${escapeHtmlText(item.group)}</span>` : ''}</div>
+                                    <div class="text-slate-700 text-xs">${escapeHtmlText(item.taxType)}</div>
+                                    <div class="text-[11px] text-slate-500">${escapeHtmlText(item.period)} · Vence ${formatDate(item.dueDate)} · ${escapeHtmlText(item.status)}${item.clientEmail ? ` · ${escapeHtmlText(item.clientEmail)}` : ''}</div>
                                 </div>
                                 <div class="text-right shrink-0 space-y-2">
-                                    <span class="font-mono text-slate-900 font-semibold text-sm block">Bs. ${item.amountStr}</span>
+                                    <span class="font-mono text-slate-900 font-semibold text-sm block">Bs. ${escapeHtmlText(item.amountStr)}</span>
                                     <button onclick="editObligation(${item.id})" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">Editar</button>
                                 </div>
                             </div>
@@ -3459,7 +3464,7 @@
                 gList.innerHTML = groups.map(g => `
                     <div class="bg-white p-4 rounded-2xl border border-slate-200 flex justify-between items-center text-sm">
                         <div>
-                            <span class="font-semibold text-slate-900">${g.name}</span>
+                            <span class="font-semibold text-slate-900">${escapeHtmlText(g.name)}</span>
                             <div class="text-xs text-slate-500 mt-0.5">${clients.filter(c => c.group === g.name).length} empresa(s) asociada(s)</div>
                         </div>
                         <button onclick="deleteGroup(${g.id})" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-xl text-xs font-medium transition">Eliminar</button>
@@ -3467,7 +3472,7 @@
                 `).join('');
             }
 
-            const groupOptions = '<option value="">Sin grupo</option>' + groups.map(g => `<option value="${g.name}">${g.name}</option>`).join('');
+            const groupOptions = '<option value="">Sin grupo</option>' + groups.map(g => `<option value="${escapeHtmlText(g.name)}">${escapeHtmlText(g.name)}</option>`).join('');
             const clientGroupEl = document.getElementById('client-group');
             if(clientGroupEl) clientGroupEl.innerHTML = groupOptions;
 
@@ -3476,7 +3481,7 @@
                 const prevFilter = filterClientGroupEl.value || '';
                 filterClientGroupEl.innerHTML =
                     '<option value="">Todos los grupos</option>' +
-                    groups.map(g => `<option value="${g.name}">${g.name}</option>`).join('') +
+                    groups.map(g => `<option value="${escapeHtmlText(g.name)}">${escapeHtmlText(g.name)}</option>`).join('') +
                     '<option value="__SIN_GRUPO__">Sin grupo</option>';
                 filterClientGroupEl.value = prevFilter;
             }
@@ -3486,12 +3491,12 @@
                 const prevPfGroup = pfGroupEl.value || '';
                 pfGroupEl.innerHTML =
                     '<option value="">Todos los grupos</option>' +
-                    groups.map(g => `<option value="${g.name}">${g.name}</option>`).join('') +
+                    groups.map(g => `<option value="${escapeHtmlText(g.name)}">${escapeHtmlText(g.name)}</option>`).join('') +
                     '<option value="__SIN_GRUPO__">Sin grupo</option>';
                 pfGroupEl.value = prevPfGroup;
             }
 
-            const queryGroupOptions = '<option value="">-- Seleccionar grupo --</option>' + groups.map(g => `<option value="${g.name}">${g.name}</option>`).join('');
+            const queryGroupOptions = '<option value="">-- Seleccionar grupo --</option>' + groups.map(g => `<option value="${escapeHtmlText(g.name)}">${escapeHtmlText(g.name)}</option>`).join('');
             const queryGroupEl = document.getElementById('query-group');
             if(queryGroupEl) queryGroupEl.innerHTML = queryGroupOptions;
 
@@ -3499,7 +3504,7 @@
             renderParafiscalesTab();
             handlePeriodQuery();
 
-            const queryClientOptions = '<option value="">-- Seleccionar empresa --</option>' + clients.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+            const queryClientOptions = '<option value="">-- Seleccionar empresa --</option>' + clients.map(c => `<option value="${escapeHtmlText(c.name)}">${escapeHtmlText(c.name)}</option>`).join('');
             const queryClientEl = document.getElementById('query-client');
             if(queryClientEl) {
                 queryClientEl.value = queryClientEl.value || '';
