@@ -153,10 +153,10 @@
                         <button onclick="switchTab('consult')" class="text-left bg-slate-50/70 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 p-5 rounded-2xl transition group space-y-2">
                             <div class="flex items-center justify-between">
                                 <span class="text-2xl">🧾</span>
-                                <span class="text-[11px] bg-white text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-full font-medium">PNG</span>
+                                <span class="text-[11px] bg-white text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-full font-medium">PNG Carta</span>
                             </div>
                             <div class="text-sm font-semibold text-slate-900">Consultar y Generar Recibos</div>
-                            <p class="text-xs text-slate-500 leading-relaxed">Revisar saldos por empresa o grupo y descargar recibos en formato relación de obligaciones.</p>
+                            <p class="text-xs text-slate-500 leading-relaxed">Revisar saldos por empresa o grupo y descargar recibos en hojas tipo carta.</p>
                         </button>
 
                         <button onclick="switchTab('parafiscales')" class="text-left bg-slate-50/70 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 p-5 rounded-2xl transition group space-y-2">
@@ -453,29 +453,27 @@
         </div>
     </div>
 
-    <!-- MODAL DE RESPALDO PARA COMPROBANTE PNG -->
+    <!-- MODAL DE RESPALDO PARA COMPROBANTE PNG (SOPORTE MULTI-HOJA CARTA) -->
     <div id="png-preview-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 p-4 flex items-center justify-center">
         <div class="bg-white rounded-2xl border border-slate-200 max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
             <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap justify-between items-center gap-2 bg-slate-50">
                 <div>
-                    <h4 id="png-preview-title" class="text-sm font-bold text-slate-900">Vista previa del comprobante PNG</h4>
-                    <p class="text-[11px] text-slate-500">Si la descarga no inicia, haz clic derecho sobre la imagen → <strong>Guardar imagen como...</strong></p>
+                    <h4 id="png-preview-title" class="text-sm font-bold text-slate-900">Vista previa del comprobante PNG (Tamaño Carta)</h4>
+                    <p id="png-preview-subtitle" class="text-[11px] text-slate-500">Si la descarga no inicia, haz clic derecho sobre cada hoja → <strong>Guardar imagen como...</strong></p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <a id="png-preview-open-tab" href="#" target="_blank" rel="noopener" class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-3 py-1.5 rounded-xl text-xs font-medium transition">
+                    <button type="button" id="png-preview-open-tab" onclick="openCurrentPreviewPagesInTab()" class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-3 py-1.5 rounded-xl text-xs font-medium transition">
                         Abrir en pestaña nueva ↗
-                    </a>
-                    <a id="png-preview-direct-link" href="#" download="Comprobante.png" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-xl text-xs font-medium transition">
+                    </button>
+                    <button type="button" id="png-preview-direct-link" onclick="downloadCurrentPreviewPages()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-xl text-xs font-medium transition">
                         Guardar PNG
-                    </a>
+                    </button>
                     <button type="button" onclick="closePngPreviewModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-1.5 rounded-xl text-xs font-semibold transition">
                         Cerrar
                     </button>
                 </div>
             </div>
-            <div class="p-4 overflow-auto bg-slate-100 flex justify-center items-start">
-                <img id="png-preview-img" src="" alt="Comprobante PNG" class="max-w-full h-auto border border-slate-300 bg-white shadow-sm" />
-            </div>
+            <div id="png-preview-pages" class="p-4 overflow-auto bg-slate-100 flex flex-col items-center gap-5"></div>
         </div>
     </div>
 
@@ -507,46 +505,16 @@
             });
         }
 
-        function drawCompanyLogoOnCanvas(ctx, centerX, topY) {
-            ctx.save();
-            ctx.fillStyle = '#000000';
-            ctx.strokeStyle = '#000000';
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'alphabetic';
-
-            const totalW = 228;
-            const startX = centerX - totalW / 2;
-
-            ctx.font = '400 44px Georgia, "Times New Roman", serif';
-            ctx.fillText('L', startX + 8, topY + 42);
-
-            ctx.font = '400 32px Georgia, "Times New Roman", serif';
-            ctx.fillText('&', startX + 2, topY + 74);
-
-            ctx.font = '400 54px Georgia, "Times New Roman", serif';
-            ctx.fillText('C', startX + 34, topY + 74);
-
-            const dividerX = startX + 94;
-            ctx.lineWidth = 2.4;
-            ctx.beginPath();
-            ctx.moveTo(dividerX, topY + 4);
-            ctx.lineTo(dividerX, topY + 78);
-            ctx.stroke();
-
-            const textX = dividerX + 12;
-            ctx.font = '400 27px Georgia, "Times New Roman", serif';
-            ctx.fillText('Legal &', textX, topY + 35);
-            ctx.fillText('Contable.', textX, topY + 67);
-
-            ctx.restore();
-        }
-
         const TAXPAYER_SPNE = "SPNE - Sujeto Pasivo No Especial";
         const TAXPAYER_SPE = "SPE - Sujeto Pasivo Especial";
 
         const REMINDER_DAYS_AHEAD = 3;
         const RPVH_BUSINESS_DAYS = 5;
         const RPVH_ALERT_DAYS_BEFORE_DUE = 2;
+
+        // Formato Carta (8.5 x 11 in) a 150 DPI
+        const LETTER_WIDTH = 1275;
+        const LETTER_HEIGHT = 1650;
 
         const ORDERED_MONTHS = [
             "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
@@ -567,6 +535,8 @@
             "11": "Noviembre",
             "12": "Diciembre"
         };
+
+        let lastGeneratedPages = [];
 
         function parsePeriodParts(periodStr) {
             const raw = String(periodStr || '').trim();
@@ -844,7 +814,7 @@
             dashboard: { title: "Registrar Obligación", subtitle: "Registro de nuevas obligaciones tributarias y parafiscales" },
             groups: { title: "Verificar Grupos", subtitle: "Administración y consulta de grupos corporativos" },
             directory: { title: "Directorio de Clientes", subtitle: "Registro y edición de clientes, RIF, tipo de contribuyente y correo" },
-            consult: { title: "Recibos y Consultas", subtitle: "Consulta por grupo o empresa y descarga de recibos PNG" },
+            consult: { title: "Recibos y Consultas", subtitle: "Consulta por grupo o empresa y descarga de recibos PNG tamaño carta" },
             parafiscales: { title: "Consulta Parafiscales", subtitle: "Vista rápida de SSO/IVSS, RPVH, INCES, CLAD y FONACIT" },
             periods: { title: "Consulta Periodos Anteriores", subtitle: "Verificación histórica por año, mes, grupo y cliente" },
             alerts: { title: "Alertas y Vencimientos", subtitle: "Prioridad 1: obligaciones por declarar · Prioridad 2: vencimientos" }
@@ -2308,57 +2278,99 @@
             };
         }
 
-        function openPngInTabOrModal(dataUrl, fileName) {
-            const win = window.open('', '_blank');
-            if (win && !win.closed) {
-                win.document.open();
-                win.document.write(`
-                    <!DOCTYPE html>
-                    <html lang="es">
-                    <head>
-                        <meta charset="UTF-8">
-                        <title>${escapeHtmlText(fileName)}</title>
-                        <style>
-                            body { margin: 0; padding: 20px; background: #0f172a; font-family: system-ui, sans-serif; color: #f8fafc; text-align: center; }
-                            .bar { margin-bottom: 16px; display: flex; justify-content: center; gap: 12px; align-items: center; flex-wrap: wrap; }
-                            a.btn { background: #2563eb; color: #fff; text-decoration: none; padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; }
-                            span { font-size: 13px; color: #cbd5e1; }
-                            img { max-width: 100%; height: auto; background: #fff; border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
-                        </style>
-                    </head>
-                    <body>
-                        <div class="bar">
-                            <a class="btn" href="${dataUrl}" download="${escapeHtmlText(fileName)}">Descargar ${escapeHtmlText(fileName)}</a>
-                            <span>O haz clic derecho en la imagen → <strong>Guardar imagen como...</strong></span>
-                        </div>
-                        <img src="${dataUrl}" alt="${escapeHtmlText(fileName)}" />
-                    </body>
-                    </html>
-                `);
-                win.document.close();
-                return;
+        function showPngPreviewModal(pages, baseTitle) {
+            const modal = document.getElementById('png-preview-modal');
+            const pagesContainer = document.getElementById('png-preview-pages');
+            const titleEl = document.getElementById('png-preview-title');
+            const subtitleEl = document.getElementById('png-preview-subtitle');
+            if (!modal || !pagesContainer) return;
+
+            lastGeneratedPages = pages;
+
+            if (titleEl) {
+                titleEl.textContent = pages.length > 1
+                    ? `${baseTitle} (${pages.length} hojas tamaño carta)`
+                    : `${baseTitle} (1 hoja tamaño carta)`;
             }
-            showPngPreviewModal(dataUrl, fileName);
+            if (subtitleEl) {
+                subtitleEl.innerHTML = pages.length > 1
+                    ? `Se generaron <strong>${pages.length} hojas tipo carta</strong>. Haz clic en <strong>Guardar PNG</strong> para descargar todas o clic derecho en cada hoja.`
+                    : `Si la descarga no inicia, haz clic derecho sobre la imagen → <strong>Guardar imagen como...</strong>`;
+            }
+
+            pagesContainer.innerHTML = '';
+            pages.forEach((p, idx) => {
+                const card = document.createElement('div');
+                card.className = 'w-full max-w-3xl bg-white border border-slate-300 rounded-xl p-3 shadow-sm space-y-2';
+
+                const topBar = document.createElement('div');
+                topBar.className = 'flex justify-between items-center text-xs text-slate-600 px-1';
+                topBar.innerHTML = `
+                    <span class="font-semibold text-slate-800">Hoja ${idx + 1} de ${pages.length} · Tamaño Carta</span>
+                    <a href="${p.dataUrl}" download="${escapeHtmlText(p.fileName)}" class="text-blue-600 hover:underline font-medium">Descargar esta hoja ↓</a>
+                `;
+
+                const img = document.createElement('img');
+                img.src = p.dataUrl;
+                img.alt = p.fileName;
+                img.className = 'w-full h-auto border border-slate-200 bg-white block';
+
+                card.appendChild(topBar);
+                card.appendChild(img);
+                pagesContainer.appendChild(card);
+            });
+
+            modal.classList.remove('hidden');
         }
 
-        function showPngPreviewModal(dataUrl, fileName) {
-            const modal = document.getElementById('png-preview-modal');
-            const img = document.getElementById('png-preview-img');
-            const title = document.getElementById('png-preview-title');
-            const directLink = document.getElementById('png-preview-direct-link');
-            const tabLink = document.getElementById('png-preview-open-tab');
-            if (!modal || !img) return;
+        function openCurrentPreviewPagesInTab() {
+            if (!Array.isArray(lastGeneratedPages) || lastGeneratedPages.length === 0) return;
+            const win = window.open('', '_blank');
+            if (!win || win.closed) {
+                alert('El navegador bloqueó la pestaña nueva. Usa el botón "Guardar PNG" o descarga cada hoja desde la vista previa.');
+                return;
+            }
+            const pagesHtml = lastGeneratedPages.map((p, idx) => `
+                <div style="margin: 0 auto 28px auto; max-width: 850px; background: #fff; padding: 12px; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.45);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; color:#0f172a; font-size:13px; font-weight:600;">
+                        <span>Hoja ${idx + 1} de ${lastGeneratedPages.length} (Tamaño Carta)</span>
+                        <a href="${p.dataUrl}" download="${escapeHtmlText(p.fileName)}" style="background:#2563eb; color:#fff; text-decoration:none; padding:6px 12px; border-radius:6px; font-size:12px;">Descargar PNG</a>
+                    </div>
+                    <img src="${p.dataUrl}" alt="${escapeHtmlText(p.fileName)}" style="width:100%; height:auto; display:block; border:1px solid #e2e8f0;" />
+                </div>
+            `).join('');
 
-            img.src = dataUrl;
-            if (title) title.textContent = fileName;
-            if (directLink) {
-                directLink.href = dataUrl;
-                directLink.setAttribute('download', fileName);
-            }
-            if (tabLink) {
-                tabLink.href = dataUrl;
-            }
-            modal.classList.remove('hidden');
+            win.document.open();
+            win.document.write(`
+                <!DOCTYPE html>
+                <html lang="es">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>Comprobante Tamaño Carta</title>
+                    <style>
+                        body { margin: 0; padding: 20px; background: #0f172a; font-family: system-ui, sans-serif; color: #f8fafc; }
+                    </style>
+                </head>
+                <body>${pagesHtml}</body>
+                </html>
+            `);
+            win.document.close();
+        }
+
+        function downloadCurrentPreviewPages() {
+            if (!Array.isArray(lastGeneratedPages) || lastGeneratedPages.length === 0) return;
+            lastGeneratedPages.forEach((p, idx) => {
+                setTimeout(() => {
+                    const link = document.createElement('a');
+                    link.href = p.dataUrl;
+                    link.download = p.fileName;
+                    link.rel = 'noopener';
+                    link.style.display = 'none';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                }, idx * 220);
+            });
         }
 
         function closePngPreviewModal() {
@@ -2366,40 +2378,53 @@
             if (modal) modal.classList.add('hidden');
         }
 
-        function triggerPngDownload(canvas, fileName, openInNewTab = false) {
-            if (!canvas || typeof canvas.toDataURL !== 'function') {
+        function dispatchLetterPages(canvases, baseSlug, baseTitle, openInNewTab = false) {
+            if (!Array.isArray(canvases) || canvases.length === 0) {
                 alert('No se pudo generar el lienzo del comprobante.');
                 return;
             }
 
-            let dataUrl = '';
-            try {
-                dataUrl = canvas.toDataURL('image/png');
-            } catch (err) {
-                console.error('Error al convertir canvas a PNG:', err);
-                alert('No se pudo exportar la imagen PNG.');
-                return;
+            const pages = [];
+            for (let i = 0; i < canvases.length; i++) {
+                const c = canvases[i];
+                let dataUrl = '';
+                try {
+                    dataUrl = c.toDataURL('image/png');
+                } catch (err) {
+                    console.error('Error al convertir hoja carta a PNG:', err);
+                    alert('No se pudo exportar la imagen PNG.');
+                    return;
+                }
+                const suffix = canvases.length > 1 ? `_Hoja_${i + 1}_de_${canvases.length}` : '';
+                pages.push({
+                    dataUrl,
+                    fileName: `${baseSlug}${suffix}.png`
+                });
             }
+
+            showPngPreviewModal(pages, baseTitle);
 
             if (openInNewTab) {
-                openPngInTabOrModal(dataUrl, fileName);
+                openCurrentPreviewPagesInTab();
                 return;
             }
 
-            try {
-                const link = document.createElement('a');
-                link.href = dataUrl;
-                link.download = fileName;
-                link.rel = 'noopener';
-                link.style.display = 'none';
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-            } catch (err) {
-                console.warn('Descarga directa bloqueada, abriendo respaldo:', err);
-            }
-
-            showPngPreviewModal(dataUrl, fileName);
+            pages.forEach((p, idx) => {
+                setTimeout(() => {
+                    try {
+                        const link = document.createElement('a');
+                        link.href = p.dataUrl;
+                        link.download = p.fileName;
+                        link.rel = 'noopener';
+                        link.style.display = 'none';
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                    } catch (err) {
+                        console.warn('Descarga directa bloqueada en hoja', idx + 1, err);
+                    }
+                }, idx * 220);
+            });
         }
 
         function resolveScopedGroupClients(groupName) {
@@ -2593,127 +2618,460 @@
             container.innerHTML = html;
         }
 
+        function fitTextToMaxWidth(ctx, text, maxWidth) {
+            const safeText = String(text || '');
+            if (!ctx || maxWidth <= 0) return safeText;
+            if (ctx.measureText(safeText).width <= maxWidth) return safeText;
+            let displayText = safeText;
+            while (displayText.length > 3 && ctx.measureText(displayText + '...').width > maxWidth) {
+                displayText = displayText.slice(0, -1);
+            }
+            return displayText + '...';
+        }
+
+        function drawExecutiveBanner(ctx, canvasWidth, docTitleText) {
+            const bannerH = 88;
+            const splitX = Math.round(canvasWidth * 0.62);
+
+            ctx.save();
+            ctx.fillStyle = '#142842';
+            ctx.fillRect(0, 0, canvasWidth, bannerH);
+
+            ctx.fillStyle = '#2c688a';
+            ctx.beginPath();
+            ctx.moveTo(splitX, 0);
+            ctx.lineTo(canvasWidth, 0);
+            ctx.lineTo(canvasWidth, bannerH);
+            ctx.lineTo(splitX - 28, bannerH);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 25px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('LEGAL Y CONTABLE, S.C.', 38, bannerH / 2);
+
+            const titleLines = String(docTitleText || 'RELACIÓN DE OBLIGACIONES').split('\n');
+            ctx.font = '800 20px sans-serif';
+            ctx.textAlign = 'right';
+            if (titleLines.length === 1) {
+                ctx.fillText(titleLines[0], canvasWidth - 38, bannerH / 2);
+            } else {
+                ctx.fillText(titleLines[0], canvasWidth - 38, bannerH / 2 - 12);
+                ctx.fillText(titleLines[1], canvasWidth - 38, bannerH / 2 + 12);
+            }
+            ctx.textBaseline = 'alphabetic';
+            ctx.restore();
+            return bannerH;
+        }
+
+        function drawExecutiveBottomBar(ctx, canvasWidth, canvasHeight, pageIndex, totalPages) {
+            const barH = 24;
+            const topY = canvasHeight - barH;
+            const splitX = Math.round(canvasWidth * 0.36);
+
+            ctx.save();
+            ctx.fillStyle = '#142842';
+            ctx.fillRect(0, topY, canvasWidth, barH);
+
+            ctx.fillStyle = '#2c688a';
+            ctx.beginPath();
+            ctx.moveTo(splitX + 14, topY);
+            ctx.lineTo(canvasWidth, topY);
+            ctx.lineTo(canvasWidth, canvasHeight);
+            ctx.lineTo(splitX, canvasHeight);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 11.5px sans-serif';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`HOJA ${pageIndex + 1} DE ${totalPages} · TAMAÑO CARTA`, canvasWidth - 28, topY + barH / 2);
+            ctx.restore();
+        }
+
+        function computeStatementTableHeight(companyBlock) {
+            const titleH = 26;
+            const theadH = 32;
+            const rowH = 30;
+            const rowsCount = (!companyBlock.hasObligations || companyBlock.rows.length === 0)
+                ? 1
+                : companyBlock.rows.length;
+            const subtotalH = 32;
+            const blockGapH = 18;
+            return titleH + theadH + (rowsCount * rowH) + subtotalH + blockGapH;
+        }
+
+        function drawSingleCompanyBlock(ctx, blk, marginX, tableWidth, colWidths, startY) {
+            const canvasWidth = LETTER_WIDTH;
+            let y = startY;
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 15px sans-serif';
+            ctx.textAlign = 'left';
+            const companyTitle = fitTextToMaxWidth(
+                ctx,
+                `• Empresa: ${blk.clientName} (${blk.clientRif || 'J-S/N'})`,
+                tableWidth
+            );
+            ctx.fillText(companyTitle, marginX, y + 17);
+            y += 26;
+
+            const theadH = 32;
+            ctx.fillStyle = '#1d3c63';
+            ctx.fillRect(marginX, y, tableWidth, theadH);
+            ctx.strokeStyle = '#142842';
+            ctx.lineWidth = 1.4;
+            ctx.strokeRect(marginX, y, tableWidth, theadH);
+
+            const headers = ['OBLIGACIÓN', 'CATEGORÍA', 'VENCE', 'ESTATUS', 'MONTO Bs.'];
+            let cx = marginX;
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 12px sans-serif';
+            headers.forEach((hText, idx) => {
+                const cw = colWidths[idx];
+                if (idx > 0) {
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.moveTo(cx, y);
+                    ctx.lineTo(cx, y + theadH);
+                    ctx.stroke();
+                }
+                if (idx === 0) {
+                    ctx.textAlign = 'left';
+                    ctx.fillText(hText, cx + 10, y + 20);
+                } else {
+                    ctx.textAlign = 'center';
+                    ctx.fillText(hText, cx + cw / 2, y + 20);
+                }
+                cx += cw;
+            });
+            y += theadH;
+
+            const rowH = 30;
+            const dataRows = (!blk.hasObligations || blk.rows.length === 0)
+                ? [{ empty: true }]
+                : blk.rows;
+
+            dataRows.forEach((r, rIdx) => {
+                const isAlt = rIdx % 2 === 1;
+                ctx.fillStyle = r.empty ? '#ffffff' : (isAlt ? '#f8fafc' : '#ffffff');
+                ctx.fillRect(marginX, y, tableWidth, rowH);
+
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(marginX, y, tableWidth, rowH);
+
+                let cellX = marginX;
+                colWidths.forEach((cw, cIdx) => {
+                    if (cIdx > 0) {
+                        ctx.beginPath();
+                        ctx.moveTo(cellX, y);
+                        ctx.lineTo(cellX, y + rowH);
+                        ctx.stroke();
+                    }
+                    cellX += cw;
+                });
+
+                if (r.empty) {
+                    ctx.fillStyle = '#64748b';
+                    ctx.font = 'italic 12.5px sans-serif';
+                    ctx.textAlign = 'left';
+                    ctx.fillText('Sin obligaciones pendientes', marginX + 10, y + 19);
+                } else {
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = '12.5px sans-serif';
+                    ctx.textAlign = 'left';
+                    ctx.fillText(fitTextToMaxWidth(ctx, r.taxType, colWidths[0] - 18), marginX + 10, y + 19);
+
+                    ctx.textAlign = 'center';
+                    ctx.fillText(fitTextToMaxWidth(ctx, r.category, colWidths[1] - 10), marginX + colWidths[0] + colWidths[1] / 2, y + 19);
+
+                    ctx.font = '12px monospace';
+                    ctx.fillText(r.dueDate, marginX + colWidths[0] + colWidths[1] + colWidths[2] / 2, y + 19);
+
+                    ctx.font = '12.5px sans-serif';
+                    ctx.fillText(r.status, marginX + colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3] / 2, y + 19);
+
+                    ctx.font = 'bold 13px monospace';
+                    ctx.textAlign = 'right';
+                    ctx.fillText(r.amountStr, canvasWidth - marginX - 12, y + 19);
+                }
+                y += rowH;
+            });
+
+            const subH = 32;
+            const leftSubW = colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3];
+            const rightSubW = colWidths[4];
+
+            ctx.fillStyle = '#eef2f6';
+            ctx.fillRect(marginX, y, leftSubW, subH);
+            ctx.fillRect(marginX + leftSubW, y, rightSubW, subH);
+
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 1.2;
+            ctx.strokeRect(marginX, y, leftSubW, subH);
+            ctx.strokeRect(marginX + leftSubW, y, rightSubW, subH);
+
+            ctx.fillStyle = '#142842';
+            ctx.font = 'bold 13px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText('Subtotal Empresa', marginX + 10, y + 20);
+
+            ctx.font = 'bold 13.5px monospace';
+            ctx.textAlign = 'right';
+            ctx.fillText(formatCurrency(blk.subtotal), canvasWidth - marginX - 12, y + 20);
+
+            return y + subH + 18;
+        }
+
+        function drawSummaryBox(ctx, marginX, startY, declaredAmount, undeclaredAmount, totalLabel, totalAmount) {
+            const canvasWidth = LETTER_WIDTH;
+            const sumBoxW = 520;
+            const sumLabelW = 300;
+            const sumValW = sumBoxW - sumLabelW;
+            const sumRowH = 34;
+            const sumX = canvasWidth - marginX - sumBoxW;
+            let sumY = startY;
+
+            const summaryLines = [
+                { label: 'DECLARADO / POR PAGAR', val: formatCurrency(declaredAmount || 0), isTotal: false },
+                { label: 'POR DECLARAR', val: formatCurrency(undeclaredAmount || 0), isTotal: false },
+                { label: totalLabel || 'TOTAL A PAGAR Bs.', val: formatCurrency(totalAmount || 0), isTotal: true }
+            ];
+
+            summaryLines.forEach(sLine => {
+                ctx.fillStyle = sLine.isTotal ? '#142842' : '#ffffff';
+                ctx.fillRect(sumX, sumY, sumBoxW, sumRowH);
+
+                ctx.strokeStyle = sLine.isTotal ? '#142842' : '#64748b';
+                ctx.lineWidth = 1.3;
+                ctx.strokeRect(sumX, sumY, sumLabelW, sumRowH);
+                ctx.strokeRect(sumX + sumLabelW, sumY, sumValW, sumRowH);
+
+                ctx.fillStyle = sLine.isTotal ? '#ffffff' : '#0f172a';
+                ctx.font = sLine.isTotal ? 'bold 14px sans-serif' : 'bold 12.5px sans-serif';
+                ctx.textAlign = 'left';
+                ctx.fillText(sLine.label, sumX + 12, sumY + 21);
+
+                ctx.font = sLine.isTotal ? 'bold 15px monospace' : 'bold 13.5px monospace';
+                ctx.textAlign = 'right';
+                ctx.fillText(sLine.val, sumX + sumBoxW - 12, sumY + 21);
+
+                sumY += sumRowH;
+            });
+
+            return sumY;
+        }
+
+        function renderLetterStatementCanvases({
+            docTitle,
+            metaTopRightLabel,
+            metaTopRightValue,
+            metaBottomLeftLabel,
+            metaBottomLeftValue,
+            metaBottomRightLabel,
+            metaBottomRightValue,
+            metaBottomRightColor = '#b45309',
+            companyBlocks,
+            declaredAmount,
+            undeclaredAmount,
+            totalLabel,
+            totalAmount
+        }) {
+            const canvasWidth = LETTER_WIDTH;
+            const canvasHeight = LETTER_HEIGHT;
+            const marginX = 36;
+            const tableWidth = canvasWidth - marginX * 2;
+            const bannerH = 88;
+            const boxH = 64;
+            const headerBottomY = bannerH + 16 + boxH + 16;
+            const bottomBarH = 24;
+            const summaryHeight = 3 * 34 + 14;
+            const maxBodyBottomY = canvasHeight - bottomBarH - 14;
+
+            const colWidths = [
+                Math.round(tableWidth * 0.42),
+                Math.round(tableWidth * 0.17),
+                Math.round(tableWidth * 0.13),
+                Math.round(tableWidth * 0.13),
+                tableWidth - Math.round(tableWidth * 0.85)
+            ];
+
+            const normalizedBlocks = (!companyBlocks || companyBlocks.length === 0)
+                ? [{
+                    clientName: 'Sin registros disponibles',
+                    clientRif: 'J-S/N',
+                    hasObligations: false,
+                    rows: [],
+                    subtotal: 0
+                }]
+                : companyBlocks;
+
+            // Agrupar bloques de empresas en hojas tipo carta sin partir tablas de una empresa
+            const pagesBlocks = [];
+            let currentPageBlocks = [];
+            let currentUsedH = 0;
+
+            normalizedBlocks.forEach(blk => {
+                const blkH = computeStatementTableHeight(blk);
+                const availableH = maxBodyBottomY - headerBottomY;
+                const fitsInCurrent = currentPageBlocks.length === 0
+                    ? (blkH <= availableH)
+                    : (currentUsedH + blkH <= availableH);
+
+                if (!fitsInCurrent && currentPageBlocks.length > 0) {
+                    pagesBlocks.push(currentPageBlocks);
+                    currentPageBlocks = [blk];
+                    currentUsedH = blkH;
+                } else {
+                    currentPageBlocks.push(blk);
+                    currentUsedH += blkH;
+                }
+            });
+
+            if (currentPageBlocks.length > 0) {
+                pagesBlocks.push(currentPageBlocks);
+            }
+
+            // Verificar si el bloque de totales cabe en la última hoja de empresas; si no, crear hoja final para totales
+            const lastPageBlocks = pagesBlocks[pagesBlocks.length - 1];
+            const lastPageUsedH = lastPageBlocks.reduce((acc, b) => acc + computeStatementTableHeight(b), 0);
+            const lastPageEndY = headerBottomY + lastPageUsedH;
+            const needsDedicatedTotalPage = (lastPageEndY + summaryHeight) > maxBodyBottomY;
+            if (needsDedicatedTotalPage) {
+                pagesBlocks.push([]);
+            }
+
+            const totalPages = pagesBlocks.length;
+            const nowStamp = new Date();
+            const controlCode = `REL-${nowStamp.getFullYear()}-${String(nowStamp.getMonth() + 1).padStart(2, '0')}${String(nowStamp.getDate()).padStart(2, '0')}`;
+
+            return pagesBlocks.map((pageBlks, pIdx) => {
+                const canvas = document.createElement('canvas');
+                canvas.width = canvasWidth;
+                canvas.height = canvasHeight;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return null;
+
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+                const bannerBottom = drawExecutiveBanner(ctx, canvasWidth, docTitle || 'RELACIÓN DE\nOBLIGACIONES');
+
+                const boxW = 580;
+                const boxX = canvasWidth - marginX - boxW;
+                const boxY = bannerBottom + 16;
+                const midX = boxX + boxW / 2;
+                const midY = boxY + boxH / 2;
+
+                ctx.strokeStyle = '#1e293b';
+                ctx.lineWidth = 1.4;
+                ctx.strokeRect(boxX, boxY, boxW, boxH);
+                ctx.beginPath();
+                ctx.moveTo(midX, boxY);
+                ctx.lineTo(midX, boxY + boxH);
+                ctx.moveTo(boxX, midY);
+                ctx.lineTo(boxX + boxW, midY);
+                ctx.stroke();
+
+                ctx.fillStyle = '#0f172a';
+                ctx.font = '13px sans-serif';
+                ctx.textAlign = 'left';
+                ctx.fillText('Control: ', boxX + 12, boxY + 21);
+                ctx.font = 'bold 13px sans-serif';
+                ctx.fillText(controlCode, boxX + 68, boxY + 21);
+
+                ctx.font = '13px sans-serif';
+                ctx.fillText(`${metaTopRightLabel || 'Periodo'}: `, midX + 12, boxY + 21);
+                ctx.font = 'bold 13px sans-serif';
+                ctx.fillText(fitTextToMaxWidth(ctx, metaTopRightValue || 'Todos / Vigente', boxW / 2 - 78), midX + 68, boxY + 21);
+
+                ctx.font = '13px sans-serif';
+                ctx.fillText(`${metaBottomLeftLabel || 'Cliente'}: `, boxX + 12, midY + 21);
+                ctx.font = 'bold 13px sans-serif';
+                ctx.fillText(fitTextToMaxWidth(ctx, metaBottomLeftValue || '', boxW / 2 - 82), boxX + 72, midY + 21);
+
+                ctx.font = '13px sans-serif';
+                ctx.fillText(`${metaBottomRightLabel || 'Estatus'}: `, midX + 12, midY + 21);
+                ctx.font = 'bold 13px sans-serif';
+                ctx.fillStyle = metaBottomRightColor;
+                ctx.fillText(fitTextToMaxWidth(ctx, metaBottomRightValue || 'Pendiente', boxW / 2 - 78), midX + 68, midY + 21);
+
+                let y = headerBottomY;
+                pageBlks.forEach(blk => {
+                    y = drawSingleCompanyBlock(ctx, blk, marginX, tableWidth, colWidths, y);
+                });
+
+                if (pIdx === totalPages - 1) {
+                    const totalStartY = pageBlks.length === 0 ? headerBottomY + 8 : y + 4;
+                    drawSummaryBox(
+                        ctx,
+                        marginX,
+                        totalStartY,
+                        declaredAmount,
+                        undeclaredAmount,
+                        totalLabel,
+                        totalAmount
+                    );
+                }
+
+                drawExecutiveBottomBar(ctx, canvasWidth, canvasHeight, pIdx, totalPages);
+                return canvas;
+            }).filter(Boolean);
+        }
+
         function downloadPeriodFilteredPng(openInNewTab = false) {
             const { filteredObs, periodLabel, groupText, clientText } = getFilteredPeriodObligations();
             const totalPeriod = filteredObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
 
-            const canvasWidth = 1400;
-            const marginX = 40;
-            const innerWidth = canvasWidth - marginX * 2;
-            const rowHeight = 52;
-            const headerHeight = 258;
-            const itemsHeight = filteredObs.length === 0 ? 54 : filteredObs.length * rowHeight;
-            const footerHeight = 84;
-
-            const canvas = document.createElement('canvas');
-            canvas.width = canvasWidth;
-            canvas.height = headerHeight + itemsHeight + footerHeight + 36;
-            const ctx = canvas.getContext('2d');
-
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            ctx.strokeStyle = '#111827';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(16, 16, canvas.width - 32, canvas.height - 32);
-
-            drawCompanyLogoOnCanvas(ctx, canvas.width / 2, 26);
-
-            ctx.fillStyle = '#000000';
-            ctx.font = '14px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('Control Tributario y Parafiscal - Consulta de Periodos', canvas.width / 2, 128);
-
-            ctx.strokeStyle = '#111827';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.moveTo(marginX, 146);
-            ctx.lineTo(canvas.width - marginX, 146);
-            ctx.stroke();
-
-            ctx.fillStyle = '#000000';
-            ctx.font = 'bold 16px sans-serif';
-            ctx.textAlign = 'left';
-            ctx.fillText(`Periodo: ${periodLabel}`, marginX, 178);
-
-            ctx.font = '13px sans-serif';
-            ctx.fillText(`Grupo: ${groupText}  ·  Cliente: ${clientText}`, marginX, 202);
-            ctx.fillText(`Fecha de Emisión: ${formatDate(new Date().toISOString().split('T')[0])}  ·  Registros: ${filteredObs.length}`, marginX, 224);
-
-            ctx.font = 'bold 13px sans-serif';
-            ctx.fillText('DETALLE DE OBLIGACIONES FILTRADAS:', marginX, 248);
-
-            let y = headerHeight;
-
-            if (filteredObs.length === 0) {
-                ctx.strokeStyle = '#111827';
-                ctx.lineWidth = 1.5;
-                ctx.strokeRect(marginX, y, innerWidth, 44);
-                ctx.fillStyle = '#000000';
-                ctx.font = 'italic 13px sans-serif';
-                ctx.textAlign = 'left';
-                ctx.fillText('No hay obligaciones registradas para este criterio de búsqueda.', marginX + 16, y + 26);
-                y += 54;
-            } else {
-                filteredObs.forEach((o, idx) => {
-                    const matched = resolveMatchingClient(o.rif, o.clientName);
-                    const grpBadge = (o.group || matched?.group || '').trim();
-                    const amountText = `Bs. ${o.amountStr || '0,00'}`;
-
-                    ctx.font = 'bold 14px monospace';
-                    const amountWidth = ctx.measureText(amountText).width;
-                    const maxLeftWidth = innerWidth - amountWidth - 44;
-
-                    ctx.strokeStyle = '#cbd5e1';
-                    ctx.lineWidth = 1;
-                    if (idx > 0) {
-                        ctx.beginPath();
-                        ctx.moveTo(marginX, y);
-                        ctx.lineTo(canvas.width - marginX, y);
-                        ctx.stroke();
-                    }
-
-                    ctx.fillStyle = '#000000';
-                    ctx.font = 'bold 13px sans-serif';
-                    ctx.textAlign = 'left';
-                    const topLine = `${o.clientName || 'Cliente'}${grpBadge ? ` (${grpBadge})` : ''} — ${o.taxType || ''}`;
-                    ctx.fillText(fitTextToMaxWidth(ctx, topLine, maxLeftWidth), marginX + 12, y + 20);
-
-                    ctx.font = '12px sans-serif';
-                    const subLine = `Periodo: ${o.period || 'N/A'} · ${o.category || 'N/A'} · Vence: ${formatDate(o.dueDate)} · Estado: ${o.status || 'Por pagar'}`;
-                    ctx.fillText(fitTextToMaxWidth(ctx, subLine, maxLeftWidth), marginX + 12, y + 39);
-
-                    ctx.fillStyle = '#000000';
-                    ctx.font = 'bold 14px monospace';
-                    ctx.textAlign = 'right';
-                    ctx.fillText(amountText, canvas.width - marginX - 12, y + 25);
-
-                    ctx.font = '11px sans-serif';
-                    ctx.fillText(o.status || 'Por pagar', canvas.width - marginX - 12, y + 41);
-
-                    y += rowHeight;
+            const byCompanyMap = new Map();
+            filteredObs.forEach(o => {
+                const matched = resolveMatchingClient(o.rif, o.clientName);
+                const compName = matched?.name || o.clientName || 'Empresa';
+                const compRif = o.rif || matched?.rif || 'J-S/N';
+                const key = normalizeSearchText(compName) || compRif;
+                if (!byCompanyMap.has(key)) {
+                    byCompanyMap.set(key, {
+                        clientName: compName,
+                        clientRif: compRif,
+                        hasObligations: true,
+                        rows: [],
+                        subtotal: 0
+                    });
+                }
+                const blk = byCompanyMap.get(key);
+                blk.rows.push({
+                    taxType: o.taxType || 'Obligación',
+                    category: o.category || 'General',
+                    dueDate: o.dueDate ? formatDate(o.dueDate) : 'N/A',
+                    status: o.status || 'Por Pagar',
+                    amountStr: o.amountStr || '0,00'
                 });
-            }
+                blk.subtotal += parseToNumber(o.amountStr);
+            });
 
-            y += 10;
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(marginX, y, innerWidth, footerHeight);
-            ctx.strokeStyle = '#111827';
-            ctx.lineWidth = 2;
-            ctx.strokeRect(marginX, y, innerWidth, footerHeight);
+            const canvases = renderLetterStatementCanvases({
+                docTitle: 'RELACIÓN DE\nOBLIGACIONES',
+                metaTopRightLabel: 'Periodo',
+                metaTopRightValue: periodLabel,
+                metaBottomLeftLabel: 'Alcance',
+                metaBottomLeftValue: `${groupText} · ${clientText}`,
+                metaBottomRightLabel: 'Registros',
+                metaBottomRightValue: `${filteredObs.length} reg.`,
+                metaBottomRightColor: '#142842',
+                companyBlocks: Array.from(byCompanyMap.values()),
+                declaredAmount: totalPeriod,
+                undeclaredAmount: 0,
+                totalLabel: 'TOTAL PERIODO Bs.',
+                totalAmount: totalPeriod
+            });
 
-            ctx.fillStyle = '#000000';
-            ctx.font = 'bold 15px sans-serif';
-            ctx.textAlign = 'left';
-            ctx.fillText('TOTAL DEL PERIODO CONSULTADO', marginX + 24, y + 48);
-
-            ctx.font = 'bold 24px monospace';
-            ctx.textAlign = 'right';
-            ctx.fillText(`Bs. ${formatCurrency(totalPeriod)}`, canvas.width - marginX - 24, y + 51);
-            ctx.textAlign = 'left';
-
-            const fileSlug = `${periodLabel}_${groupText}_${clientText}`.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-            triggerPngDownload(canvas, `Periodos_${fileSlug || 'Consulta'}.png`, openInNewTab);
+            const fileSlug = `Relacion_Obligaciones_${`${periodLabel}_${groupText}_${clientText}`.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Periodo'}`;
+            dispatchLetterPages(canvases, fileSlug, `Relación de Obligaciones - ${periodLabel}`, openInNewTab);
         }
 
         function handlePeriodQuery() {
@@ -2774,85 +3132,6 @@
                 </div>
             `;
             container.innerHTML = html;
-        }
-
-        function fitTextToMaxWidth(ctx, text, maxWidth) {
-            const safeText = String(text || '');
-            if (!ctx || maxWidth <= 0) return safeText;
-            if (ctx.measureText(safeText).width <= maxWidth) return safeText;
-            let displayText = safeText;
-            while (displayText.length > 3 && ctx.measureText(displayText + '...').width > maxWidth) {
-                displayText = displayText.slice(0, -1);
-            }
-            return displayText + '...';
-        }
-
-        function drawExecutiveBanner(ctx, canvasWidth, docTitleText) {
-            const bannerH = 92;
-            const splitX = Math.round(canvasWidth * 0.62);
-
-            ctx.save();
-            ctx.fillStyle = '#142842';
-            ctx.fillRect(0, 0, canvasWidth, bannerH);
-
-            ctx.fillStyle = '#2c688a';
-            ctx.beginPath();
-            ctx.moveTo(splitX, 0);
-            ctx.lineTo(canvasWidth, 0);
-            ctx.lineTo(canvasWidth, bannerH);
-            ctx.lineTo(splitX - 28, bannerH);
-            ctx.closePath();
-            ctx.fill();
-
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 26px sans-serif';
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('LEGAL Y CONTABLE, S.C.', 40, bannerH / 2);
-
-            const titleLines = String(docTitleText || 'RELACIÓN DE OBLIGACIONES').split('\n');
-            ctx.font = '800 22px sans-serif';
-            ctx.textAlign = 'right';
-            if (titleLines.length === 1) {
-                ctx.fillText(titleLines[0], canvasWidth - 40, bannerH / 2);
-            } else {
-                ctx.fillText(titleLines[0], canvasWidth - 40, bannerH / 2 - 13);
-                ctx.fillText(titleLines[1], canvasWidth - 40, bannerH / 2 + 13);
-            }
-            ctx.textBaseline = 'alphabetic';
-            ctx.restore();
-            return bannerH;
-        }
-
-        function drawExecutiveBottomBar(ctx, canvasWidth, canvasHeight) {
-            const barH = 22;
-            const topY = canvasHeight - barH;
-            const splitX = Math.round(canvasWidth * 0.36);
-
-            ctx.save();
-            ctx.fillStyle = '#142842';
-            ctx.fillRect(0, topY, canvasWidth, barH);
-
-            ctx.fillStyle = '#2c688a';
-            ctx.beginPath();
-            ctx.moveTo(splitX + 14, topY);
-            ctx.lineTo(canvasWidth, topY);
-            ctx.lineTo(canvasWidth, canvasHeight);
-            ctx.lineTo(splitX, canvasHeight);
-            ctx.closePath();
-            ctx.fill();
-            ctx.restore();
-        }
-
-        function computeStatementTableHeight(companyBlock) {
-            const titleH = 28;
-            const theadH = 34;
-            const rowH = 32;
-            const rowsCount = (!companyBlock.hasObligations || companyBlock.rows.length === 0)
-                ? 1
-                : companyBlock.rows.length;
-            const subtotalH = 34;
-            return titleH + theadH + (rowsCount * rowH) + subtotalH + 22;
         }
 
         function downloadImageReceipt(name, isGroup = false, openInNewTab = false) {
@@ -2922,261 +3201,24 @@
                 });
             }
 
-            const canvasWidth = 1400;
-            const marginX = 40;
-            const tableWidth = canvasWidth - marginX * 2;
-            const bannerH = 92;
-            const boxH = 68;
-            const headerSectionH = bannerH + 20 + boxH + 22;
-
-            let blocksH = 0;
-            if (companyBlocks.length === 0) {
-                blocksH = 76;
-            } else {
-                companyBlocks.forEach(blk => {
-                    blocksH += computeStatementTableHeight(blk);
-                });
-            }
-
-            const summaryRowsH = 3 * 36;
-            const bottomPadH = 66;
-            const desiredHeight = headerSectionH + blocksH + summaryRowsH + bottomPadH;
-            const maxSafeHeight = 16000;
-
-            const canvas = document.createElement('canvas');
-            canvas.width = canvasWidth;
-            canvas.height = Math.min(desiredHeight, maxSafeHeight);
-            const ctx = canvas.getContext('2d');
-            if (!ctx) {
-                alert('No se pudo inicializar el contexto 2D del navegador.');
-                return;
-            }
-
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            const bannerBottom = drawExecutiveBanner(ctx, canvasWidth, 'RELACIÓN DE\nOBLIGACIONES');
-
-            const boxW = 620;
-            const boxX = canvasWidth - marginX - boxW;
-            const boxY = bannerBottom + 20;
-            const midX = boxX + boxW / 2;
-            const midY = boxY + boxH / 2;
-
-            ctx.strokeStyle = '#1e293b';
-            ctx.lineWidth = 1.5;
-            ctx.strokeRect(boxX, boxY, boxW, boxH);
-            ctx.beginPath();
-            ctx.moveTo(midX, boxY);
-            ctx.lineTo(midX, boxY + boxH);
-            ctx.moveTo(boxX, midY);
-            ctx.lineTo(boxX + boxW, midY);
-            ctx.stroke();
-
-            const nowStamp = new Date();
-            const controlCode = `REL-${nowStamp.getFullYear()}-${String(nowStamp.getMonth() + 1).padStart(2, '0')}${String(nowStamp.getDate()).padStart(2, '0')}`;
-            const statusText = total > 0 ? 'Pendiente' : 'Al día';
-
-            ctx.fillStyle = '#0f172a';
-            ctx.font = '14px sans-serif';
-            ctx.textAlign = 'left';
-            ctx.fillText('Control: ', boxX + 14, boxY + 22);
-            ctx.font = 'bold 14px sans-serif';
-            ctx.fillText(controlCode, boxX + 74, boxY + 22);
-
-            ctx.font = '14px sans-serif';
-            ctx.fillText('Periodo: ', midX + 14, boxY + 22);
-            ctx.font = 'bold 14px sans-serif';
-            ctx.fillText(fitTextToMaxWidth(ctx, periodDisplay, boxW / 2 - 84), midX + 74, boxY + 22);
-
-            ctx.font = '14px sans-serif';
-            ctx.fillText(`${isGroup ? 'Grupo' : 'Cliente'}: `, boxX + 14, midY + 22);
-            ctx.font = 'bold 14px sans-serif';
-            ctx.fillText(fitTextToMaxWidth(ctx, safeName.toUpperCase(), boxW / 2 - 88), boxX + 78, midY + 22);
-
-            ctx.font = '14px sans-serif';
-            ctx.fillText('Estatus: ', midX + 14, midY + 22);
-            ctx.font = 'bold 14px sans-serif';
-            ctx.fillStyle = total > 0 ? '#b45309' : '#0f766e';
-            ctx.fillText(statusText, midX + 74, midY + 22);
-
-            const colWidths = [
-                Math.round(tableWidth * 0.42),
-                Math.round(tableWidth * 0.17),
-                Math.round(tableWidth * 0.13),
-                Math.round(tableWidth * 0.13),
-                tableWidth - Math.round(tableWidth * 0.85)
-            ];
-
-            let y = boxY + boxH + 22;
-
-            if (companyBlocks.length === 0) {
-                ctx.fillStyle = '#475569';
-                ctx.font = 'italic 15px sans-serif';
-                ctx.textAlign = 'left';
-                ctx.fillText('No hay empresas registradas en este grupo.', marginX, y + 24);
-                y += 76;
-            } else {
-                companyBlocks.forEach(blk => {
-                    ctx.fillStyle = '#0f172a';
-                    ctx.font = 'bold 16px sans-serif';
-                    ctx.textAlign = 'left';
-                    const companyTitle = fitTextToMaxWidth(
-                        ctx,
-                        `• Empresa: ${blk.clientName} (${blk.clientRif || 'J-S/N'})`,
-                        tableWidth
-                    );
-                    ctx.fillText(companyTitle, marginX, y + 18);
-                    y += 28;
-
-                    const theadH = 34;
-                    ctx.fillStyle = '#1d3c63';
-                    ctx.fillRect(marginX, y, tableWidth, theadH);
-                    ctx.strokeStyle = '#142842';
-                    ctx.lineWidth = 1.5;
-                    ctx.strokeRect(marginX, y, tableWidth, theadH);
-
-                    const headers = ['OBLIGACIÓN', 'CATEGORÍA', 'VENCE', 'ESTATUS', 'MONTO Bs.'];
-                    let cx = marginX;
-                    ctx.fillStyle = '#ffffff';
-                    ctx.font = 'bold 13px sans-serif';
-                    headers.forEach((hText, idx) => {
-                        const cw = colWidths[idx];
-                        if (idx > 0) {
-                            ctx.strokeStyle = '#ffffff';
-                            ctx.lineWidth = 1;
-                            ctx.beginPath();
-                            ctx.moveTo(cx, y);
-                            ctx.lineTo(cx, y + theadH);
-                            ctx.stroke();
-                        }
-                        if (idx === 0) {
-                            ctx.textAlign = 'left';
-                            ctx.fillText(hText, cx + 12, y + 22);
-                        } else {
-                            ctx.textAlign = 'center';
-                            ctx.fillText(hText, cx + cw / 2, y + 22);
-                        }
-                        cx += cw;
-                    });
-                    y += theadH;
-
-                    const rowH = 32;
-                    const dataRows = (!blk.hasObligations || blk.rows.length === 0)
-                        ? [{ empty: true }]
-                        : blk.rows;
-
-                    dataRows.forEach((r, rIdx) => {
-                        const isAlt = rIdx % 2 === 1;
-                        ctx.fillStyle = r.empty ? '#ffffff' : (isAlt ? '#f8fafc' : '#ffffff');
-                        ctx.fillRect(marginX, y, tableWidth, rowH);
-
-                        ctx.strokeStyle = '#cbd5e1';
-                        ctx.lineWidth = 1;
-                        ctx.strokeRect(marginX, y, tableWidth, rowH);
-
-                        let cellX = marginX;
-                        colWidths.forEach((cw, cIdx) => {
-                            if (cIdx > 0) {
-                                ctx.beginPath();
-                                ctx.moveTo(cellX, y);
-                                ctx.lineTo(cellX, y + rowH);
-                                ctx.stroke();
-                            }
-                            cellX += cw;
-                        });
-
-                        if (r.empty) {
-                            ctx.fillStyle = '#64748b';
-                            ctx.font = 'italic 13.5px sans-serif';
-                            ctx.textAlign = 'left';
-                            ctx.fillText('Sin obligaciones pendientes', marginX + 12, y + 21);
-                        } else {
-                            ctx.fillStyle = '#0f172a';
-                            ctx.font = '13.5px sans-serif';
-                            ctx.textAlign = 'left';
-                            ctx.fillText(fitTextToMaxWidth(ctx, r.taxType, colWidths[0] - 20), marginX + 12, y + 21);
-
-                            ctx.textAlign = 'center';
-                            ctx.fillText(fitTextToMaxWidth(ctx, r.category, colWidths[1] - 12), marginX + colWidths[0] + colWidths[1] / 2, y + 21);
-
-                            ctx.font = '13px monospace';
-                            ctx.fillText(r.dueDate, marginX + colWidths[0] + colWidths[1] + colWidths[2] / 2, y + 21);
-
-                            ctx.font = '13.5px sans-serif';
-                            ctx.fillText(r.status, marginX + colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3] / 2, y + 21);
-
-                            ctx.font = 'bold 14px monospace';
-                            ctx.textAlign = 'right';
-                            ctx.fillText(r.amountStr, canvasWidth - marginX - 14, y + 21);
-                        }
-                        y += rowH;
-                    });
-
-                    const subH = 34;
-                    const leftSubW = colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3];
-                    const rightSubW = colWidths[4];
-
-                    ctx.fillStyle = '#eef2f6';
-                    ctx.fillRect(marginX, y, leftSubW, subH);
-                    ctx.fillRect(marginX + leftSubW, y, rightSubW, subH);
-
-                    ctx.strokeStyle = '#94a3b8';
-                    ctx.lineWidth = 1.2;
-                    ctx.strokeRect(marginX, y, leftSubW, subH);
-                    ctx.strokeRect(marginX + leftSubW, y, rightSubW, subH);
-
-                    ctx.fillStyle = '#142842';
-                    ctx.font = 'bold 14px sans-serif';
-                    ctx.textAlign = 'left';
-                    ctx.fillText('Subtotal Empresa', marginX + 12, y + 22);
-
-                    ctx.font = 'bold 14.5px monospace';
-                    ctx.textAlign = 'right';
-                    ctx.fillText(formatCurrency(blk.subtotal), canvasWidth - marginX - 14, y + 22);
-
-                    y += subH + 22;
-                });
-            }
-
-            const sumBoxW = 540;
-            const sumLabelW = 310;
-            const sumValW = sumBoxW - sumLabelW;
-            const sumRowH = 36;
-            const sumX = canvasWidth - marginX - sumBoxW;
-            let sumY = y + 4;
-
-            const summaryLines = [
-                { label: 'DECLARADO / POR PAGAR', val: formatCurrency(total), isTotal: false },
-                { label: 'POR DECLARAR', val: formatCurrency(0), isTotal: false },
-                { label: isGroup ? 'TOTAL GRUPO Bs.' : 'TOTAL A PAGAR Bs.', val: formatCurrency(total), isTotal: true }
-            ];
-
-            summaryLines.forEach(sLine => {
-                ctx.fillStyle = sLine.isTotal ? '#142842' : '#ffffff';
-                ctx.fillRect(sumX, sumY, sumBoxW, sumRowH);
-
-                ctx.strokeStyle = sLine.isTotal ? '#142842' : '#64748b';
-                ctx.lineWidth = 1.4;
-                ctx.strokeRect(sumX, sumY, sumLabelW, sumRowH);
-                ctx.strokeRect(sumX + sumLabelW, sumY, sumValW, sumRowH);
-
-                ctx.fillStyle = sLine.isTotal ? '#ffffff' : '#0f172a';
-                ctx.font = sLine.isTotal ? 'bold 15px sans-serif' : 'bold 13.5px sans-serif';
-                ctx.textAlign = 'left';
-                ctx.fillText(sLine.label, sumX + 14, sumY + 23);
-
-                ctx.font = sLine.isTotal ? 'bold 16px monospace' : 'bold 14.5px monospace';
-                ctx.textAlign = 'right';
-                ctx.fillText(sLine.val, sumX + sumBoxW - 14, sumY + 23);
-
-                sumY += sumRowH;
+            const canvases = renderLetterStatementCanvases({
+                docTitle: 'RELACIÓN DE\nOBLIGACIONES',
+                metaTopRightLabel: 'Periodo',
+                metaTopRightValue: periodDisplay,
+                metaBottomLeftLabel: isGroup ? 'Grupo' : 'Cliente',
+                metaBottomLeftValue: safeName.toUpperCase(),
+                metaBottomRightLabel: 'Estatus',
+                metaBottomRightValue: total > 0 ? 'Pendiente' : 'Al día',
+                metaBottomRightColor: total > 0 ? '#b45309' : '#0f766e',
+                companyBlocks,
+                declaredAmount: total,
+                undeclaredAmount: 0,
+                totalLabel: isGroup ? 'TOTAL GRUPO Bs.' : 'TOTAL A PAGAR Bs.',
+                totalAmount: total
             });
 
-            drawExecutiveBottomBar(ctx, canvasWidth, canvas.height);
-
-            const safeFileName = `Relacion_Obligaciones_${safeName.replace(/[^a-zA-Z0-9_-]+/g, '_') || 'Recibo'}.png`;
-            triggerPngDownload(canvas, safeFileName, openInNewTab);
+            const safeSlug = `Relacion_Obligaciones_${safeName.replace(/[^a-zA-Z0-9_-]+/g, '_') || 'Recibo'}`;
+            dispatchLetterPages(canvases, safeSlug, `Relación de Obligaciones - ${safeName}`, openInNewTab);
         }
 
         function getAlertPriorityRank(alertType) {
