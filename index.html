@@ -459,7 +459,7 @@
             <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap justify-between items-center gap-2 bg-slate-50">
                 <div>
                     <h4 id="png-preview-title" class="text-sm font-bold text-slate-900">Vista previa del comprobante PNG (Tamaño Carta)</h4>
-                    <p id="png-preview-subtitle" class="text-[11px] text-slate-500">Si la descarga no inicia, haz clic derecho sobre cada hoja → <strong>Guardar imagen como...</strong></p>
+                    <p id="png-preview-subtitle" class="text-[11px] text-slate-500">Previsualización lista. Haz clic en <strong>Guardar PNG</strong> para descargar o clic derecho sobre cada hoja.</p>
                 </div>
                 <div class="flex items-center gap-2">
                     <button type="button" id="png-preview-direct-link" onclick="downloadCurrentPreviewPages()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-xl text-xs font-medium transition">
@@ -2264,6 +2264,32 @@
             return map;
         }
 
+        function classifyObligationTaxBucket(categoryText, taxTypeText) {
+            const cat = String(categoryText || '').toLowerCase();
+            const tax = String(taxTypeText || '').toUpperCase();
+
+            if (
+                cat.includes('parafiscal') ||
+                ['CLAD', 'FONACIT', 'INCES', 'RPVH', 'SSO', 'IVSS'].some(code => tax.includes(code))
+            ) {
+                return 'parafiscales';
+            }
+            if (
+                cat.includes('municipal') ||
+                ['ISAE', 'ASEO', 'PUBLICIDAD', 'PROPAGANDA', 'LICENCIA', 'GAS'].some(k => tax.includes(k))
+            ) {
+                return 'municipal';
+            }
+            if (
+                cat.includes('seniat') ||
+                cat.includes('islr') ||
+                ['IVA', 'RIVA', 'ISLR', 'RISLR', 'IGTF', 'PENSIONES'].some(k => tax.includes(k))
+            ) {
+                return 'seniat';
+            }
+            return 'otros';
+        }
+
         function computeTaxTypeTotals(obsList) {
             const totals = {
                 seniat: 0,
@@ -2274,21 +2300,39 @@
 
             (obsList || []).forEach(o => {
                 const amount = parseToNumber(o?.amountStr);
-                const cat = String(o?.category || '').toLowerCase();
-                const tax = String(o?.taxType || '').toUpperCase();
-
-                if (isParafiscalObligation(o)) {
-                    totals.parafiscales += amount;
-                } else if (cat.includes('municipal') || ['ISAE', 'ASEO', 'PUBLICIDAD', 'PROPAGANDA', 'LICENCIA', 'GAS'].some(k => tax.includes(k))) {
-                    totals.municipal += amount;
-                } else if (cat.includes('seniat') || cat.includes('islr') || ['IVA', 'RIVA', 'ISLR', 'RISLR', 'IGTF', 'PENSIONES'].some(k => tax.includes(k))) {
-                    totals.seniat += amount;
-                } else {
-                    totals.otros += amount;
-                }
+                const bucket = classifyObligationTaxBucket(o?.category, o?.taxType);
+                totals[bucket] = (totals[bucket] || 0) + amount;
             });
 
             return totals;
+        }
+
+        function computeBlockCategoryTotals(rows) {
+            const totals = {
+                seniat: 0,
+                municipal: 0,
+                parafiscales: 0,
+                otros: 0
+            };
+            (rows || []).forEach(r => {
+                const amount = parseToNumber(r?.amountStr);
+                const bucket = classifyObligationTaxBucket(r?.category, r?.taxType);
+                totals[bucket] = (totals[bucket] || 0) + amount;
+            });
+            return totals;
+        }
+
+        function getBlockCategoryBreakdownRows(blk) {
+            const t = computeBlockCategoryTotals(blk?.rows || []);
+            const list = [
+                { label: 'Subtotal SENIAT Bs.', val: t.seniat },
+                { label: 'Subtotal Impuesto Municipal Bs.', val: t.municipal },
+                { label: 'Subtotal Parafiscales Bs.', val: t.parafiscales }
+            ];
+            if ((t.otros || 0) > 0) {
+                list.push({ label: 'Subtotal Otros Tributos Bs.', val: t.otros });
+            }
+            return list;
         }
 
         function obligationMatchesYearAndMonth(obligation, selectedYear, selectedMonth) {
@@ -2376,8 +2420,8 @@
             }
             if (subtitleEl) {
                 subtitleEl.innerHTML = pages.length > 1
-                    ? `Se generaron <strong>${pages.length} hojas tipo carta</strong>. Haz clic en <strong>Guardar PNG</strong> para descargar todas o clic derecho en cada hoja.`
-                    : `Si la descarga no inicia, haz clic derecho sobre la imagen → <strong>Guardar imagen como...</strong>`;
+                    ? `Previsualización de <strong>${pages.length} hojas tipo carta</strong>. Haz clic en <strong>Guardar PNG</strong> para descargar o clic derecho sobre cada hoja.`
+                    : `Previsualización lista. Haz clic en <strong>Guardar PNG</strong> para descargar o clic derecho sobre la imagen.`;
             }
 
             pagesContainer.innerHTML = '';
@@ -2450,24 +2494,8 @@
                 });
             }
 
+            // Solo previsualizar en la ventana emergente; la descarga ocurre al pulsar "Guardar PNG"
             showPngPreviewModal(pages, baseTitle);
-
-            pages.forEach((p, idx) => {
-                setTimeout(() => {
-                    try {
-                        const link = document.createElement('a');
-                        link.href = p.dataUrl;
-                        link.download = p.fileName;
-                        link.rel = 'noopener';
-                        link.style.display = 'none';
-                        document.body.appendChild(link);
-                        link.click();
-                        document.body.removeChild(link);
-                    } catch (err) {
-                        console.warn('Descarga directa bloqueada en hoja', idx + 1, err);
-                    }
-                }, idx * 220);
-            });
         }
 
         function resolveScopedGroupClients(groupName) {
@@ -2520,7 +2548,7 @@
                     <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-3">
                         <span class="font-bold text-slate-900 text-base">${escapeHtmlText(displayClientName)}</span>
                         <div class="flex flex-wrap items-center gap-2">
-                            <button type="button" onclick="downloadImageReceipt(decodeURIComponent('${encodedClient}'), false)" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-medium transition">Descargar Recibo (PNG)</button>
+                            <button type="button" onclick="downloadImageReceipt(decodeURIComponent('${encodedClient}'), false)" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-medium transition">Previsualizar Recibo (PNG)</button>
                         </div>
                     </div>
                     <div class="space-y-3">
@@ -2588,7 +2616,7 @@
                     <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-3">
                         <div class="text-base font-bold text-slate-900">${escapeHtmlText(groupName)}</div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <button type="button" onclick="downloadImageReceipt(decodeURIComponent('${encodedGroup}'), true)" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-medium transition">Descargar Recibo del Grupo (PNG)</button>
+                            <button type="button" onclick="downloadImageReceipt(decodeURIComponent('${encodedGroup}'), true)" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-medium transition">Previsualizar Recibo del Grupo (PNG)</button>
                         </div>
                     </div>
             `;
@@ -2739,9 +2767,13 @@
             const rowsCount = (!companyBlock.hasObligations || companyBlock.rows.length === 0)
                 ? 1
                 : companyBlock.rows.length;
+            const catBreakdownCount = (companyBlock.hasObligations && companyBlock.rows.length > 0)
+                ? getBlockCategoryBreakdownRows(companyBlock).length
+                : 0;
+            const catRowH = 26;
             const subtotalH = 32;
             const blockGapH = 18;
-            return titleH + theadH + (rowsCount * rowH) + subtotalH + blockGapH;
+            return titleH + theadH + (rowsCount * rowH) + (catBreakdownCount * catRowH) + subtotalH + blockGapH;
         }
 
         function drawSingleCompanyBlock(ctx, blk, marginX, tableWidth, colWidths, startY) {
@@ -2792,9 +2824,8 @@
             y += theadH;
 
             const rowH = 30;
-            const dataRows = (!blk.hasObligations || blk.rows.length === 0)
-                ? [{ empty: true }]
-                : blk.rows;
+            const hasRows = Boolean(blk.hasObligations && Array.isArray(blk.rows) && blk.rows.length > 0);
+            const dataRows = !hasRows ? [{ empty: true }] : blk.rows;
 
             dataRows.forEach((r, rIdx) => {
                 const isAlt = rIdx % 2 === 1;
@@ -2843,10 +2874,34 @@
                 y += rowH;
             });
 
-            const subH = 32;
             const leftSubW = colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3];
             const rightSubW = colWidths[4];
 
+            if (hasRows) {
+                const catRows = getBlockCategoryBreakdownRows(blk);
+                const catRowH = 26;
+                catRows.forEach(cr => {
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.fillRect(marginX, y, leftSubW, catRowH);
+                    ctx.fillRect(marginX + leftSubW, y, rightSubW, catRowH);
+
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(marginX, y, leftSubW, catRowH);
+                    ctx.strokeRect(marginX + leftSubW, y, rightSubW, catRowH);
+
+                    ctx.fillStyle = '#334155';
+                    ctx.font = 'bold 11.5px sans-serif';
+                    ctx.textAlign = 'right';
+                    ctx.fillText(cr.label, marginX + leftSubW - 12, y + 17);
+
+                    ctx.font = 'bold 12px monospace';
+                    ctx.fillText(formatCurrency(cr.val), canvasWidth - marginX - 12, y + 17);
+                    y += catRowH;
+                });
+            }
+
+            const subH = 32;
             ctx.fillStyle = '#eef2f6';
             ctx.fillRect(marginX, y, leftSubW, subH);
             ctx.fillRect(marginX + leftSubW, y, rightSubW, subH);
@@ -2871,12 +2926,12 @@
         function getSummaryLinesConfig(taxTotals, totalLabel, totalAmount) {
             const t = taxTotals || { seniat: 0, municipal: 0, parafiscales: 0, otros: 0 };
             const lines = [
-                { label: 'TOTAL SENIAT Bs.', val: formatCurrency(t.seniat || 0), isTotal: false },
-                { label: 'TOTAL IMPUESTO MUNICIPAL Bs.', val: formatCurrency(t.municipal || 0), isTotal: false },
-                { label: 'TOTAL PARAFISCALES Bs.', val: formatCurrency(t.parafiscales || 0), isTotal: false }
+                { label: 'TOTAL GRUPO SENIAT Bs.', val: formatCurrency(t.seniat || 0), isTotal: false },
+                { label: 'TOTAL GRUPO IMPUESTO MUNICIPAL Bs.', val: formatCurrency(t.municipal || 0), isTotal: false },
+                { label: 'TOTAL GRUPO PARAFISCALES Bs.', val: formatCurrency(t.parafiscales || 0), isTotal: false }
             ];
             if ((t.otros || 0) > 0) {
-                lines.push({ label: 'TOTAL OTROS TRIBUTOS Bs.', val: formatCurrency(t.otros), isTotal: false });
+                lines.push({ label: 'TOTAL GRUPO OTROS TRIBUTOS Bs.', val: formatCurrency(t.otros), isTotal: false });
             }
             lines.push({
                 label: totalLabel || 'TOTAL GENERAL Bs.',
@@ -2893,8 +2948,8 @@
 
         function drawSummaryBox(ctx, marginX, startY, taxTotals, totalLabel, totalAmount) {
             const canvasWidth = LETTER_WIDTH;
-            const sumBoxW = 560;
-            const sumLabelW = 340;
+            const sumBoxW = 580;
+            const sumLabelW = 360;
             const sumValW = sumBoxW - sumLabelW;
             const sumRowH = 32;
             const sumX = canvasWidth - marginX - sumBoxW;
@@ -2969,7 +3024,6 @@
                 }]
                 : companyBlocks;
 
-            // Agrupar bloques de empresas en hojas tipo carta sin partir tablas de una empresa
             const pagesBlocks = [];
             let currentPageBlocks = [];
             let currentUsedH = 0;
@@ -2995,7 +3049,6 @@
                 pagesBlocks.push(currentPageBlocks);
             }
 
-            // Verificar si el bloque de totales cabe en la última hoja de empresas; si no, crear hoja final para totales
             const lastPageBlocks = pagesBlocks[pagesBlocks.length - 1];
             const lastPageUsedH = lastPageBlocks.reduce((acc, b) => acc + computeStatementTableHeight(b), 0);
             const lastPageEndY = headerBottomY + lastPageUsedH;
@@ -3245,7 +3298,7 @@
                         <div class="flex flex-wrap items-center gap-2 shrink-0">
                             <span class="text-xs text-slate-500 font-medium">${sortedCompanies.length} empresa(s) · ${filteredObs.length} registro(s)</span>
                             <button type="button" onclick="downloadPeriodFilteredPng()" class="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-medium transition">
-                                Descargar PNG
+                                Previsualizar PNG
                             </button>
                         </div>
                     </div>
