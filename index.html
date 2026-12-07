@@ -171,10 +171,10 @@
                         <button onclick="switchTab('periods')" class="text-left bg-slate-50/70 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 p-5 rounded-2xl transition group space-y-2">
                             <div class="flex items-center justify-between">
                                 <span class="text-2xl">📅</span>
-                                <span id="menu-periods-badge" class="text-[11px] bg-white text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-full font-medium">Años y Meses</span>
+                                <span id="menu-periods-badge" class="text-[11px] bg-white text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-full font-medium">Por Pagar / Pagado</span>
                             </div>
                             <div class="text-sm font-semibold text-slate-900">Consulta de Registros</div>
-                            <p class="text-xs text-slate-500 leading-relaxed">Verificar obligaciones por año, mes, grupo o cliente con historial persistente.</p>
+                            <p class="text-xs text-slate-500 leading-relaxed">Verificar obligaciones por año, mes, grupo o cliente subdivididas en Por Pagar y Pagado.</p>
                         </button>
 
                         <button onclick="switchTab('alerts')" id="menu-card-alerts" class="text-left bg-slate-50/70 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 p-5 rounded-2xl transition group space-y-2">
@@ -183,7 +183,7 @@
                                 <span id="menu-alerts-badge" class="text-[11px] bg-white text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-full font-mono font-medium">0 alerta(s)</span>
                             </div>
                             <div class="text-sm font-semibold text-slate-900">Alertas y Vencimientos</div>
-                            <p class="text-xs text-slate-500 leading-relaxed">Recordatorios internos por declarar (SPE / DPP / ISLR / RPVH) y vencimientos.</p>
+                            <p class="text-xs text-slate-500 leading-relaxed">Recordatorios internos (Lun/Mié/Vie) por declarar y vencimientos con envío de email.</p>
                         </button>
                     </div>
                 </div>
@@ -392,10 +392,10 @@
                     <div id="parafiscales-results" class="space-y-4"></div>
                 </div>
 
-                <!-- 5. CONSULTA DE REGISTROS (AÑO, MES, GRUPO Y CLIENTE) -->
+                <!-- 5. CONSULTA DE REGISTROS (AÑO, MES, GRUPO, CLIENTE Y SUBDIVISIÓN POR PAGAR / PAGADO) -->
                 <div id="tab-periods" class="hidden bg-slate-50/80 p-6 rounded-2xl border border-slate-200 space-y-6">
                     <div class="border-b border-slate-200 pb-5 space-y-4">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
                             <div>
                                 <label for="filter-year" class="text-xs font-medium text-slate-700 mb-1 block">Año</label>
                                 <select id="filter-year" onchange="handlePeriodQuery()" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-sm font-medium focus:border-blue-600 focus:outline-none transition"></select>
@@ -416,9 +416,17 @@
                                     <option value="">Todos los clientes</option>
                                 </select>
                             </div>
+                            <div>
+                                <label for="filter-period-status" class="text-xs font-medium text-slate-700 mb-1 block">Subdivisión</label>
+                                <select id="filter-period-status" onchange="handlePeriodQuery()" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-sm font-medium focus:border-blue-600 focus:outline-none transition">
+                                    <option value="ALL">Por Pagar y Pagado</option>
+                                    <option value="POR_PAGAR">Solo Por Pagar</option>
+                                    <option value="PAGADO">Solo Pagado</option>
+                                </select>
+                            </div>
                             <div class="flex items-end">
-                                <button type="button" onclick="resetHistoricalPeriodFilter()" class="w-full bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3.5 py-2.5 rounded-xl text-xs font-medium transition">
-                                    Reiniciar (Nov 2026)
+                                <button type="button" onclick="resetHistoricalPeriodFilter()" class="w-full bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3 py-2.5 rounded-xl text-xs font-medium transition">
+                                    Reiniciar
                                 </button>
                             </div>
                         </div>
@@ -431,7 +439,7 @@
                     <div class="border-b border-slate-200 pb-3.5 flex flex-wrap justify-between items-center gap-3">
                         <div class="min-w-0">
                             <h3 class="text-base font-bold text-slate-900">Vencimientos y alertas</h3>
-                            <p class="text-xs text-slate-500 mt-0.5">Prioridad 1: obligaciones por declarar · Prioridad 2: vencidas o por vencer</p>
+                            <p class="text-xs text-slate-500 mt-0.5">Recordatorios activos Lun/Mié/Vie · Prioridad 1: por declarar · Prioridad 2: vencidas o por vencer</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <div id="alerts-header-counts" class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
@@ -508,6 +516,7 @@
         const REMINDER_DAYS_AHEAD = 3;
         const RPVH_BUSINESS_DAYS = 5;
         const RPVH_ALERT_DAYS_BEFORE_DUE = 2;
+        const ALLOWED_REMINDER_WEEKDAYS = new Set([1, 3, 5]); // Lunes, Miércoles y Viernes
 
         // Formato Carta (8.5 x 11 in) a 150 DPI
         const LETTER_WIDTH = 1275;
@@ -534,6 +543,11 @@
         };
 
         let lastGeneratedPages = [];
+
+        function isReminderAllowedToday(dateObj) {
+            if (!dateObj || isNaN(dateObj.getTime())) return false;
+            return ALLOWED_REMINDER_WEEKDAYS.has(dateObj.getDay());
+        }
 
         function parsePeriodParts(periodStr) {
             const raw = String(periodStr || '').trim();
@@ -613,7 +627,7 @@
             const months = getAvailableMonths();
 
             if (obPeriodEl) {
-                const currentVal = selectedPeriodValue || obPeriodEl.value || 'Noviembre 2026';
+                const currentVal = selectedPeriodValue || obPeriodEl.value || 'Diciembre 2026';
                 const periodChoices = [];
                 years.slice().reverse().forEach(yr => {
                     ORDERED_MONTHS.forEach(mo => {
@@ -642,7 +656,7 @@
             if (monthFilterEl) {
                 const prevMonth = monthFilterEl.value !== undefined && monthFilterEl.dataset.initialized === '1'
                     ? monthFilterEl.value
-                    : 'Noviembre';
+                    : 'Diciembre';
                 monthFilterEl.innerHTML =
                     `<option value="">Todos los meses</option>` +
                     months.map(m => `<option value="${escapeHtmlText(m)}">${escapeHtmlText(m)}</option>`).join('');
@@ -689,9 +703,11 @@
             const monthFilterEl = document.getElementById('filter-period');
             const groupFilterEl = document.getElementById('filter-period-group');
             const clientFilterEl = document.getElementById('filter-period-client');
+            const statusFilterEl = document.getElementById('filter-period-status');
             if (yearFilterEl) yearFilterEl.value = '2026';
-            if (monthFilterEl) monthFilterEl.value = 'Noviembre';
+            if (monthFilterEl) monthFilterEl.value = 'Diciembre';
             if (groupFilterEl) groupFilterEl.value = '';
+            if (statusFilterEl) statusFilterEl.value = 'ALL';
             populatePeriodSelectors();
             if (clientFilterEl) clientFilterEl.value = '';
             handlePeriodQuery();
@@ -813,8 +829,8 @@
             directory: { title: "Directorio de Clientes", subtitle: "Registro y edición de clientes, RIF, tipo de contribuyente y correo" },
             consult: { title: "Recibos y Consultas", subtitle: "Consulta por grupo o empresa y descarga de recibos PNG tamaño carta" },
             parafiscales: { title: "Consulta Parafiscales", subtitle: "Vista rápida de SSO/IVSS, RPVH, INCES, CLAD y FONACIT" },
-            periods: { title: "Consulta de Registros", subtitle: "Verificación histórica por año, mes, grupo y cliente" },
-            alerts: { title: "Alertas y Vencimientos", subtitle: "Prioridad 1: obligaciones por declarar · Prioridad 2: vencimientos" }
+            periods: { title: "Consulta de Registros", subtitle: "Subdivisión Por Pagar y Pagado por año, mes, grupo y cliente" },
+            alerts: { title: "Alertas y Vencimientos", subtitle: "Recordatorios Lun/Mié/Vie · Prioridad 1 y Prioridad 2 con envío de email" }
         };
 
         const seniatSpeTaxes = [
@@ -1162,6 +1178,43 @@
             window.location.href = url;
         }
 
+        function sendEmailForObligationById(id) {
+            const ob = obligations.find(o => String(o.id) === String(id));
+            if (!ob) return;
+            const matchedClient = resolveMatchingClient(ob.rif, ob.clientName);
+            const toEmail = matchedClient?.email || ob.clientEmail || '';
+            const subject = `Control Tributario - ${ob.clientName || 'Cliente'} - ${ob.taxType || 'Obligación'}`;
+            const body =
+                `Estimado(a) ${ob.clientName || 'Cliente'},\n\n` +
+                `Le compartimos el detalle de la obligación:\n` +
+                `- Tributo: ${ob.taxType || 'Obligación'}\n` +
+                `- Periodo: ${ob.period || 'N/A'}\n` +
+                `- Vencimiento: ${formatDate(ob.dueDate)}\n` +
+                `- Monto: Bs. ${ob.amountStr || '0,00'}\n` +
+                `- Estado: ${ob.status || 'Por pagar'}\n\n` +
+                `Saludos,\nLegal & Contable.`;
+            openMailtoLink(toEmail, subject, body);
+        }
+
+        function sendEmailForCompanyInPeriod(compName, compRif, itemIds) {
+            const idSet = new Set((itemIds || []).map(String));
+            const items = obligations.filter(o => idSet.has(String(o.id)));
+            if (items.length === 0) return;
+            const matchedClient = resolveMatchingClient(compRif, compName);
+            const toEmail = matchedClient?.email || '';
+            const totalBs = items.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
+            const lines = items.map(o =>
+                `- ${o.taxType} | Periodo: ${o.period || 'N/A'} | Vence: ${formatDate(o.dueDate)} | Bs. ${o.amountStr || '0,00'} [${o.status || 'Por pagar'}]`
+            );
+            const subject = `Relación de Obligaciones - ${compName} (${items.length})`;
+            const body =
+                `Empresa: ${compName}${compRif ? ` (${compRif})` : ''}\n\n` +
+                `${lines.join('\n')}\n\n` +
+                `Total: Bs. ${formatCurrency(totalBs)}\n\n` +
+                `Saludos,\nLegal & Contable.`;
+            openMailtoLink(toEmail, subject, body);
+        }
+
         function updateNavTabStyles() {
             const sidebarEl = document.getElementById('sidebar-nav');
             const isMenu = activeTab === 'menu';
@@ -1395,6 +1448,9 @@
 
         function getCalendarReminders(todayDate) {
             const reminders = [];
+            // Solo generar recordatorios automáticos los lunes, miércoles y viernes
+            if (!isReminderAllowedToday(todayDate)) return reminders;
+
             const year = todayDate.getFullYear();
             if (year !== 2026) return reminders;
 
@@ -1670,8 +1726,8 @@
                 hideClientSuggestions();
                 document.getElementById('ob-category').value = rem.category || 'Impuestos Nacionales (SENIAT)';
                 updateTaxOptions(rem.taxType || '');
-                populatePeriodSelectors(rem.period || 'Noviembre 2026');
-                document.getElementById('ob-period').value = rem.period || 'Noviembre 2026';
+                populatePeriodSelectors(rem.period || 'Diciembre 2026');
+                document.getElementById('ob-period').value = rem.period || 'Diciembre 2026';
                 document.getElementById('ob-duedate').value = rem.dueDate || '';
                 document.getElementById('ob-status').value = 'Por pagar';
                 document.getElementById('ob-amount').focus();
@@ -1779,8 +1835,8 @@
                 hideClientSuggestions();
                 document.getElementById('ob-category').value = o.category || 'Impuestos Nacionales (SENIAT)';
                 updateTaxOptions(o.taxType || '');
-                populatePeriodSelectors(o.period || 'Noviembre 2026');
-                document.getElementById('ob-period').value = o.period || 'Noviembre 2026';
+                populatePeriodSelectors(o.period || 'Diciembre 2026');
+                document.getElementById('ob-period').value = o.period || 'Diciembre 2026';
                 document.getElementById('ob-duedate').value = o.dueDate || '';
                 document.getElementById('ob-amount').value = o.amountStr || '';
                 document.getElementById('ob-status').value = o.status || 'Por pagar';
@@ -2373,11 +2429,18 @@
             const selectedMonth = (document.getElementById('filter-period')?.value || '').trim();
             const selectedGroup = (document.getElementById('filter-period-group')?.value || '').trim();
             const selectedClient = (document.getElementById('filter-period-client')?.value || '').trim();
+            const selectedStatus = (document.getElementById('filter-period-status')?.value || 'ALL').trim();
 
-            const filteredObs = obligations.filter(o =>
+            const baseFilteredObs = obligations.filter(o =>
                 obligationMatchesYearAndMonth(o, selectedYear, selectedMonth) &&
                 obligationMatchesGroupAndClient(o, selectedGroup, selectedClient)
             );
+
+            const filteredObs = baseFilteredObs.filter(o => {
+                if (selectedStatus === 'POR_PAGAR') return o.status !== 'Pagado';
+                if (selectedStatus === 'PAGADO') return o.status === 'Pagado';
+                return true;
+            });
 
             const periodLabel = selectedMonth && selectedYear
                 ? `${selectedMonth} ${selectedYear}`
@@ -2397,6 +2460,8 @@
                 selectedMonth,
                 selectedGroup,
                 selectedClient,
+                selectedStatus,
+                baseFilteredObs,
                 filteredObs,
                 periodLabel,
                 groupText,
@@ -3208,17 +3273,9 @@
             dispatchLetterPages(canvases, fileSlug, `Relación de Obligaciones - ${periodLabel}`);
         }
 
-        function handlePeriodQuery() {
-            const container = document.getElementById('period-results');
-            if (!container) return;
-
-            periodObligationsCache = new Map();
-
-            const { filteredObs, periodLabel, groupText, clientText } = getFilteredPeriodObligations();
-            const totalPeriod = filteredObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
-
+        function buildPeriodSubdivisionSectionHtml(titleText, badgeClass, itemsList, sectionKey) {
             const byCompany = new Map();
-            filteredObs.forEach(o => {
+            itemsList.forEach(o => {
                 const matched = resolveMatchingClient(o.rif, o.clientName);
                 const compName = (matched?.name || o.clientName || 'Empresa sin nombre').trim();
                 const compRif = (o.rif || matched?.rif || '').trim();
@@ -3239,15 +3296,17 @@
             const sortedCompanies = Array.from(byCompany.values()).sort((a, b) =>
                 a.clientName.localeCompare(b.clientName, 'es')
             );
+            const sectionTotal = itemsList.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
 
-            let companyRowsHtml = '';
+            let bodyHtml = '';
             if (sortedCompanies.length === 0) {
-                companyRowsHtml = `<p class="text-xs text-slate-500 italic py-2">No hay obligaciones registradas para este criterio de búsqueda.</p>`;
+                bodyHtml = `<p class="text-xs text-slate-500 italic py-2">Sin registros en esta subdivisión para el filtro seleccionado.</p>`;
             } else {
-                companyRowsHtml = sortedCompanies.map((entry, idx) => {
-                    const selectId = `period-company-select-${idx}`;
-                    const payAllKey = `period-pay-all-${idx}`;
-                    periodObligationsCache.set(payAllKey, entry.items.map(it => it.id));
+                bodyHtml = sortedCompanies.map((entry, idx) => {
+                    const selectId = `period-${sectionKey}-select-${idx}`;
+                    const payAllKey = `period-${sectionKey}-pay-all-${idx}`;
+                    const allIds = entry.items.map(it => it.id);
+                    periodObligationsCache.set(payAllKey, allIds);
 
                     const pendingItems = entry.items.filter(it => it.status !== 'Pagado');
                     const pendingAmount = pendingItems.reduce((acc, it) => acc + parseToNumber(it.amountStr), 0);
@@ -3262,14 +3321,14 @@
                         return `<option value="${escapeHtmlText(String(o.id))}">${escapeHtmlText(labelText)}</option>`;
                     }).join('');
 
-                    const metaBits = [
-                        entry.rif || '',
-                        entry.group || ''
-                    ].filter(Boolean).join(' · ');
+                    const metaBits = [entry.rif || '', entry.group || ''].filter(Boolean).join(' · ');
+                    const encodedCompName = encodeURIComponent(entry.clientName);
+                    const encodedCompRif = encodeURIComponent(entry.rif || '');
+                    const encodedIdsJson = encodeURIComponent(JSON.stringify(allIds));
 
                     return `
                         <div class="bg-slate-50/90 border border-slate-200 rounded-xl px-3.5 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 text-xs min-w-0">
-                            <div class="min-w-0 lg:w-56 shrink-0 flex items-center justify-between lg:justify-start gap-2">
+                            <div class="min-w-0 lg:w-52 shrink-0 flex items-center justify-between lg:justify-start gap-2">
                                 <div class="min-w-0">
                                     <span class="font-semibold text-slate-900 truncate block" title="${escapeHtmlText(entry.clientName)}">${escapeHtmlText(entry.clientName)}</span>
                                     ${metaBits ? `<span class="text-[10px] text-slate-500 font-mono truncate block" title="${escapeHtmlText(metaBits)}">${escapeHtmlText(metaBits)}</span>` : ''}
@@ -3277,28 +3336,28 @@
                                 <span class="text-[10px] bg-white text-slate-700 border border-slate-300 px-2 py-0.5 rounded-full font-mono shrink-0">${entry.items.length}</span>
                             </div>
 
-                            <div class="flex-1 flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0">
+                            <div class="flex-1 flex flex-wrap sm:flex-nowrap items-center gap-1.5 min-w-0">
                                 <select id="${selectId}" class="flex-1 min-w-0 bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition">
                                     ${optionsHtml}
                                 </select>
 
-                                <span class="font-mono text-xs font-semibold text-slate-800 hidden xl:inline shrink-0" title="Total de la empresa en el periodo">
+                                <span class="font-mono text-xs font-semibold text-slate-800 hidden xl:inline shrink-0" title="Subtotal de la empresa">
                                     Bs. ${formatCurrency(totalCompanyAmount)}
                                 </span>
 
+                                <button type="button" onclick="sendEmailForCompanyInPeriod(decodeURIComponent('${encodedCompName}'), decodeURIComponent('${encodedCompRif}'), JSON.parse(decodeURIComponent('${encodedIdsJson}')))" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-2.5 py-1.5 rounded-xl text-xs font-medium transition shrink-0" title="Enviar por email">
+                                    ✉️ Email
+                                </button>
+
                                 <button type="button" onclick="paySelectedPeriodObligation('${selectId}')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition shrink-0">
-                                    Pagar
+                                    ${sectionKey === 'paid' ? 'Reabrir' : 'Pagar'}
                                 </button>
 
                                 ${pendingItems.length > 0 ? `
                                     <button type="button" onclick="payAllPeriodCompanyObligations('${payAllKey}')" title="Marcar ${pendingItems.length} obligación(es) pendiente(s) por Bs. ${formatCurrency(pendingAmount)} como Pagado" class="bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1.5 rounded-xl text-xs font-semibold transition shrink-0">
                                         Pagar todo${pendingItems.length > 1 ? ` (${pendingItems.length})` : ''}
                                     </button>
-                                ` : `
-                                    <span class="bg-emerald-50/70 text-emerald-700 border border-emerald-200 px-2.5 py-1.5 rounded-xl text-[11px] font-medium shrink-0">
-                                        Al día
-                                    </span>
-                                `}
+                                ` : ''}
 
                                 <button type="button" onclick="editSelectedPeriodObligation('${selectId}')" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-2 py-1.5 rounded-xl text-[11px] font-medium transition shrink-0">
                                     Editar
@@ -3312,23 +3371,81 @@
                 }).join('');
             }
 
+            return `
+                <div class="bg-slate-50/70 border border-slate-200 rounded-2xl p-4 space-y-2.5">
+                    <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-800">${escapeHtmlText(titleText)}</span>
+                            <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full border ${badgeClass}">${itemsList.length} reg. · ${sortedCompanies.length} emp.</span>
+                        </div>
+                        <span class="font-mono text-xs font-bold text-slate-900">Subtotal: Bs. ${formatCurrency(sectionTotal)}</span>
+                    </div>
+                    <div class="space-y-2">${bodyHtml}</div>
+                </div>
+            `;
+        }
+
+        function handlePeriodQuery() {
+            const container = document.getElementById('period-results');
+            if (!container) return;
+
+            periodObligationsCache = new Map();
+
+            const { selectedStatus, filteredObs, periodLabel, groupText, clientText } = getFilteredPeriodObligations();
+            const totalPeriod = filteredObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
+
+            const porPagarList = filteredObs.filter(o => o.status !== 'Pagado');
+            const pagadoList = filteredObs.filter(o => o.status === 'Pagado');
+
+            let subdivisionsHtml = '';
+            if (selectedStatus === 'POR_PAGAR') {
+                subdivisionsHtml = buildPeriodSubdivisionSectionHtml(
+                    'Subdivisión · Por Pagar',
+                    'bg-amber-50 text-amber-800 border-amber-300',
+                    porPagarList,
+                    'pending'
+                );
+            } else if (selectedStatus === 'PAGADO') {
+                subdivisionsHtml = buildPeriodSubdivisionSectionHtml(
+                    'Subdivisión · Pagado',
+                    'bg-emerald-50 text-emerald-800 border-emerald-300',
+                    pagadoList,
+                    'paid'
+                );
+            } else {
+                subdivisionsHtml = `
+                    <div class="space-y-4">
+                        ${buildPeriodSubdivisionSectionHtml(
+                            'Subdivisión · Por Pagar',
+                            'bg-amber-50 text-amber-800 border-amber-300',
+                            porPagarList,
+                            'pending'
+                        )}
+                        ${buildPeriodSubdivisionSectionHtml(
+                            'Subdivisión · Pagado',
+                            'bg-emerald-50 text-emerald-800 border-emerald-300',
+                            pagadoList,
+                            'paid'
+                        )}
+                    </div>
+                `;
+            }
+
             container.innerHTML = `
-                <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
                     <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-2.5">
                         <div>
                             <span class="font-bold text-slate-900 text-base block">${escapeHtmlText(periodLabel)}</span>
                             <span class="text-[11px] text-slate-500">Grupo: <strong class="text-slate-700">${escapeHtmlText(groupText)}</strong> · Cliente: <strong class="text-slate-700">${escapeHtmlText(clientText)}</strong></span>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 shrink-0">
-                            <span class="text-xs text-slate-500 font-medium">${sortedCompanies.length} empresa(s) · ${filteredObs.length} registro(s)</span>
+                            <span class="text-xs text-slate-500 font-medium">Por Pagar: ${porPagarList.length} · Pagado: ${pagadoList.length}</span>
                             <button type="button" onclick="downloadPeriodFilteredPng()" class="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-medium transition">
                                 Previsualizar PNG
                             </button>
                         </div>
                     </div>
-                    <div class="space-y-2">
-                        ${companyRowsHtml}
-                    </div>
+                    ${subdivisionsHtml}
                     <div class="flex justify-between items-center text-slate-900 font-bold text-sm pt-2 border-t border-slate-200">
                         <span class="text-slate-700 font-semibold">Total del periodo consultado</span>
                         <span class="font-mono text-base text-slate-900">Bs. ${formatCurrency(totalPeriod)}</span>
@@ -3553,6 +3670,7 @@
             today.setHours(0,0,0,0);
             const limitDate = new Date(today);
             limitDate.setDate(today.getDate() + 2);
+            const isReminderDay = isReminderAllowedToday(today);
 
             let alertItems = [];
             const calendarReminders = getCalendarReminders(today);
@@ -3637,14 +3755,14 @@
                             ? `Grupo: ${d.label} (${d.companyCount} emp. · ${d.itemCount})`
                             : `${d.label} (${d.itemCount})`;
                         return `
-                            <button type="button" onclick="triggerConsolidatedMailto('${encodedDispatch}')" class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-3 py-1.5 rounded-xl text-xs font-medium transition">
-                                ✉️ Correo ${escapeHtmlText(badgeText)}
+                            <button type="button" onclick="triggerConsolidatedMailto('${encodedDispatch}')" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-xl text-xs font-medium transition">
+                                ✉️ Enviar Email ${escapeHtmlText(badgeText)}
                             </button>
                         `;
                     }).join('');
                     dispatchBarEl.innerHTML = `
                         <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2">
-                            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Envío por correo de obligaciones registradas (1 correo por grupo)</div>
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Envío por email de obligaciones registradas (1 correo por grupo)</div>
                             <div class="flex flex-wrap gap-2">${buttonsHtml}</div>
                         </div>
                     `;
@@ -3662,18 +3780,21 @@
                 `;
 
                 if (calendarReminders.length === 0) {
+                    const emptyMsg = isReminderDay
+                        ? 'Sin obligaciones pendientes por declarar en este momento.'
+                        : 'Los recordatorios automáticos solo se muestran los lunes, miércoles y viernes.';
                     calRemindersEl.innerHTML = `
                         <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-3.5 space-y-2 min-w-0">
                             <div class="flex flex-wrap justify-between items-center gap-2 px-1">
                                 <span class="text-[11px] font-bold uppercase tracking-wider text-amber-800">
-                                    Prioridad 1 · Pendientes por declarar / registrar
+                                    Prioridad 1 · Pendientes por declarar (Lun / Mié / Vie)
                                 </span>
                                 <div class="flex items-center gap-2 shrink-0">
                                     <span class="text-[11px] font-mono text-amber-700">0 empresa(s) · 0 por declarar</span>
                                     ${p1ToggleBtnHtml}
                                 </div>
                             </div>
-                            ${isP1Collapsed ? '' : `<p class="text-[11px] text-amber-800/80 px-1">Sin obligaciones pendientes por declarar en este momento.</p>`}
+                            ${isP1Collapsed ? '' : `<p class="text-[11px] text-amber-800/80 px-1">${emptyMsg}</p>`}
                         </div>
                     `;
                 } else {
@@ -3735,7 +3856,7 @@
                         <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-3.5 space-y-2 min-w-0">
                             <div class="flex flex-wrap justify-between items-center gap-2 px-1">
                                 <span class="text-[11px] font-bold uppercase tracking-wider text-amber-800">
-                                    Prioridad 1 · Pendientes por declarar / registrar
+                                    Prioridad 1 · Pendientes por declarar (Lun / Mié / Vie)
                                 </span>
                                 <div class="flex items-center gap-2 shrink-0">
                                     <span class="text-[11px] font-mono text-amber-700">${sortedCompanyReminders.length} empresa(s) · ${calendarReminders.length} por declarar</span>
@@ -3764,7 +3885,10 @@
                                 </div>
                                 <div class="text-right shrink-0 space-y-2">
                                     <span class="font-mono text-slate-900 font-semibold text-sm block">Bs. ${escapeHtmlText(item.amountStr)}</span>
-                                    <button onclick="editObligation(${item.id})" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">Editar</button>
+                                    <div class="flex items-center justify-end gap-1.5">
+                                        <button type="button" onclick="sendEmailForObligationById(${item.id})" class="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">✉️ Email</button>
+                                        <button type="button" onclick="editObligation(${item.id})" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">Editar</button>
+                                    </div>
                                 </div>
                             </div>
                         `;
