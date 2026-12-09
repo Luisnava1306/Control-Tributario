@@ -222,6 +222,21 @@
         }
 
         function mapTaxFromSnippet(snippetUpper, defaultCategory = 'Impuestos Nacionales (SENIAT)') {
+            if (/INSTITUTO VENEZOLANO DE LOS SEGUROS SOCIALES|\bSSO\b|\bIVSS\b|SEGURO SOCIAL/.test(snippetUpper)) {
+                return { category: 'Parafiscales', taxType: 'SSO / IVSS - Seguro Social Obligatorio' };
+            }
+            if (/RPVH|FAOV|FONDO DE AHORRO OBLIGATORIO PARA LA VIVIENDA|BANAVIH|VIVIENDA Y H[AÁ]BITAT/.test(snippetUpper)) {
+                return { category: 'Parafiscales', taxType: 'RPVH - Régimen Prestacional de Vivienda y Hábitat' };
+            }
+            if (/INCES/.test(snippetUpper)) {
+                return { category: 'Parafiscales', taxType: 'INCES - Instituto Nacional de Capacitación y Educación Socialista' };
+            }
+            if (/CLAD|ANTI DROGAS/.test(snippetUpper)) {
+                return { category: 'Parafiscales', taxType: 'CLAD - Contribución Ley Anti Drogas' };
+            }
+            if (/FONACIT/.test(snippetUpper)) {
+                return { category: 'Parafiscales', taxType: 'FONACIT - Fondo Nacional de Ciencia, Tecnología e Innovación' };
+            }
             if (/\bISAE\b/.test(snippetUpper)) {
                 return { category: 'Impuestos Municipales', taxType: 'ISAE - Impuesto Sobre Actividad Económica' };
             }
@@ -233,21 +248,6 @@
             }
             if (/PUBLICIDAD/.test(snippetUpper)) {
                 return { category: 'Impuestos Municipales', taxType: 'Publicidad y Propaganda' };
-            }
-            if (/RPVH|FAOV|FONDO DE AHORRO OBLIGATORIO PARA LA VIVIENDA|BANAVIH|VIVIENDA Y H[AÁ]BITAT/.test(snippetUpper)) {
-                return { category: 'Parafiscales', taxType: 'RPVH - Régimen Prestacional de Vivienda y Hábitat' };
-            }
-            if (/INSTITUTO VENEZOLANO DE LOS SEGUROS SOCIALES|\bSSO\b|\bIVSS\b|SEGURO SOCIAL/.test(snippetUpper)) {
-                return { category: 'Parafiscales', taxType: 'SSO / IVSS - Seguro Social Obligatorio' };
-            }
-            if (/INCES/.test(snippetUpper)) {
-                return { category: 'Parafiscales', taxType: 'INCES - Instituto Nacional de Capacitación y Educación Socialista' };
-            }
-            if (/CLAD|ANTI DROGAS/.test(snippetUpper)) {
-                return { category: 'Parafiscales', taxType: 'CLAD - Contribución Ley Anti Drogas' };
-            }
-            if (/FONACIT/.test(snippetUpper)) {
-                return { category: 'Parafiscales', taxType: 'FONACIT - Fondo Nacional de Ciencia, Tecnología e Innovación' };
             }
             if (/ANTICIPO|ISLR DECLARADO POR ANTICIPADO|FORMA\s*99044/.test(snippetUpper)) {
                 return { category: 'Impuestos Nacionales (SENIAT)', taxType: 'Anticipo ISLR (quincenal)' };
@@ -331,81 +331,6 @@
             return concepts;
         }
 
-        function parsePdfObligationFields(text) {
-            const upper = String(text || '').toUpperCase();
-            const notes = [];
-
-            let rif = '';
-            const rifMatches = Array.from(upper.matchAll(/\b([JVGECP])-?(\d{7,9})-?(\d)\b|\b([JVGECP])(\d{8,10})\b/g));
-            for (const m of rifMatches) {
-                const candidate = m[3] ? `${m[1]}-${m[2]}-${m[3]}` : `${m[4]}-${m[5]}`;
-                const compact = candidate.replace(/\D/g, '');
-                if (compact === '200040769') continue;
-                rif = candidate;
-                break;
-            }
-
-            let clientName = '';
-            const nameMatch = text.match(/(?:Nombre o raz[oó]n social|Nombre del Empleador):\s*([A-ZÁÉÍÓÚÑС0-9.,&\s-]+?)(?=\s+(?:SEDEBAT|SEDEMAT|IMSEDEMAT|Fecha:|C\.I\.|RIF:|N°\s*R\.?I\.?F\.?|N°\s*DECLARACI[OÓ]N|PER[IÍ]ODO|ESTADO:|N°\s*de\s*Trabajadores|Representante))/i);
-            if (nameMatch) {
-                clientName = nameMatch[1].replace(/С/g, 'C').trim();
-            } else {
-                const corpMatch = text.match(/\b([A-ZÁÉÍÓÚÑС0-9&.\s-]{3,45}?(?:,\s*C\.A\.|\s+C\.A\.|\s+S\.A\.|\s+S\.R\.L\.))\b/i);
-                if (corpMatch) clientName = corpMatch[1].replace(/С/g, 'C').trim();
-            }
-
-            let dueDateIso = '';
-            const dueMatch = text.match(/(?:FECHA\s*VENCIMIENTO|Fecha de vencimiento|PAGUE ANTES DEL)[^0-9]*(\d{2}\/\d{2}\/\d{2,4})/i);
-            if (dueMatch) {
-                dueDateIso = parseDateToIso(dueMatch[1]);
-            }
-            if (!dueDateIso) {
-                notes.push('Vencimiento no indicado en el PDF');
-            }
-
-            const concepts = extractMunicipalDebtConcepts(text, dueDateIso);
-            if (concepts.length > 1) {
-                notes.push(`Se detectaron ${concepts.length} conceptos en el PDF`);
-            }
-
-            const defaultCat = /ISAE|SEDEBAT|SEDEMAT|IMSEDEMAT|SERVICIO DESCONCENTRADO|ALCALD[IÍ]A/.test(upper)
-                ? 'Impuestos Municipales'
-                : 'Impuestos Nacionales (SENIAT)';
-            const mappedTax = mapTaxFromSnippet(upper, defaultCat);
-            let category = concepts[0]?.category || mappedTax.category;
-            let taxType = concepts[0]?.taxType || mappedTax.taxType;
-
-            const period = concepts[0]?.period || detectPeriodFromPdfText(text);
-
-            let amountStr = concepts[0]?.amountStr || '';
-            if (!amountStr) {
-                const totalAdeudadoMatch = text.match(/Total\s+adeudado\s*\(Bs\)\s*([0-9.,]+)/i);
-                const ivssCargosMatch = text.match(/TOTALES\s+CARGOS\s+ACTUALES\s+APORTES[^0-9]*([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
-                const banavihTotalMatch = text.match(/Total\s+a\s+Pagar\s*([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
-                const seniatTotalMatch = text.match(/TOTAL\s+A\s+PAGAR[^0-9]*([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
-                const monto91Match = text.match(/(?:91\s*[ΜM]ONTO\s*EN\s*Bs\.?|MONTO\s*EN\s*Bs\.?)\s*[0-9]{6,}\s+[A-ZÁÉÍÓÚÑ\s,.-]{10,}?\s+([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
-
-                if (totalAdeudadoMatch) {
-                    amountStr = cleanAndFormatAmountInput(totalAdeudadoMatch[1]);
-                } else if (ivssCargosMatch) {
-                    amountStr = cleanAndFormatAmountInput(ivssCargosMatch[1]);
-                } else if (banavihTotalMatch) {
-                    amountStr = cleanAndFormatAmountInput(banavihTotalMatch[1]);
-                } else if (seniatTotalMatch) {
-                    amountStr = cleanAndFormatAmountInput(seniatTotalMatch[1]);
-                } else if (monto91Match) {
-                    amountStr = cleanAndFormatAmountInput(monto91Match[1]);
-                } else {
-                    const allAmounts = Array.from(text.matchAll(/\b(\d{1,3}(?:[.,]\d{3})*[.,]\d{2})\b/g)).map(m => m[1]);
-                    if (allAmounts.length > 0) {
-                        amountStr = cleanAndFormatAmountInput(allAmounts[allAmounts.length - 1]);
-                    }
-                }
-            }
-
-            return { rif, clientName, category, taxType, period, dueDateIso, amountStr, concepts, notes };
-        }
-
         function detectPeriodFromPdfText(text) {
             const mmYyyyMatch = text.match(/PER[IÍ]ODO[^0-9]{0,15}(\d{2})\/(202[4-9]|2030)/i);
             if (mmYyyyMatch && MONTH_NAMES_ES[mmYyyyMatch[1]]) {
@@ -427,6 +352,90 @@
                 return `${MONTH_NAMES_ES[rangeMatch[1]]} ${rangeMatch[2]}`;
             }
             return '';
+        }
+
+        function parsePdfObligationFields(text) {
+            const upper = String(text || '').toUpperCase();
+            const notes = [];
+
+            // 1. RIF (excluyendo el RIF institucional del IVSS G-20004076-9)
+            let rif = '';
+            const rifMatches = Array.from(upper.matchAll(/\b([JVGECP])-?(\d{7,9})-?(\d)\b|\b([JVGECP])(\d{8,10})\b/g));
+            for (const m of rifMatches) {
+                const candidate = m[3] ? `${m[1]}-${m[2]}-${m[3]}` : `${m[4]}-${m[5]}`;
+                const compact = candidate.replace(/\D/g, '');
+                if (compact === '200040769') continue;
+                rif = candidate;
+                break;
+            }
+
+            // 2. Razón social
+            let clientName = '';
+            const nameMatch = text.match(/(?:Nombre o raz[oó]n social|Nombre del Empleador):\s*([A-ZÁÉÍÓÚÑС0-9.,&\s-]+?)(?=\s+(?:SEDEBAT|SEDEMAT|IMSEDEMAT|Fecha:|C\.I\.|RIF:|N°\s*R\.?I\.?F\.?|N°\s*DECLARACI[OÓ]N|PER[IÍ]ODO|ESTADO:|N°\s*de\s*Trabajadores|Representante))/i);
+            if (nameMatch) {
+                clientName = nameMatch[1].replace(/С/g, 'C').trim();
+            } else {
+                const corpMatch = text.match(/\b([A-ZÁÉÍÓÚÑС0-9&.\s-]{3,45}?(?:,\s*C\.A\.|\s+C\.A\.|\s+S\.A\.|\s+S\.R\.L\.))\b/i);
+                if (corpMatch) clientName = corpMatch[1].replace(/С/g, 'C').trim();
+            }
+
+            // 3. Fecha de vencimiento
+            let dueDateIso = '';
+            const dueMatch = text.match(/(?:FECHA\s*VENCIMIENTO|Fecha de vencimiento|PAGUE ANTES DEL)[^0-9]*(\d{2}\/\d{2}\/\d{2,4})/i);
+            if (dueMatch) {
+                dueDateIso = parseDateToIso(dueMatch[1]);
+            }
+            if (!dueDateIso) {
+                notes.push('Vencimiento no indicado en el PDF');
+            }
+
+            // 4. Conceptos múltiples si es deuda municipal con varios renglones
+            const concepts = extractMunicipalDebtConcepts(text, dueDateIso);
+            if (concepts.length > 1) {
+                notes.push(`Se detectaron ${concepts.length} conceptos en el PDF`);
+            }
+
+            // 5. Categoría e Impuesto
+            const defaultCat = /ISAE|SEDEBAT|SEDEMAT|IMSEDEMAT|SERVICIO DESCONCENTRADO|ALCALD[IÍ]A/.test(upper)
+                ? 'Impuestos Municipales'
+                : 'Impuestos Nacionales (SENIAT)';
+            const mappedTax = mapTaxFromSnippet(upper, defaultCat);
+            let category = concepts[0]?.category || mappedTax.category;
+            let taxType = concepts[0]?.taxType || mappedTax.taxType;
+
+            // 6. Período
+            const period = concepts[0]?.period || detectPeriodFromPdfText(text);
+
+            // 7. Monto
+            let amountStr = concepts[0]?.amountStr || '';
+            if (!amountStr) {
+                const ivssCargosMatch = text.match(/TOTALES\s+CARGOS\s+ACTUALES[\s\S]{0,120}?APORTES\s+([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i)
+                    || text.match(/Total\s+Aportes\s+Asegurados\s+Seguro\s+Social[\s\S]{0,180}?([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i)
+                    || text.match(/INFORMACI[OÓ]N\s+COMPLEMENTARIA\s+([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
+                const totalAdeudadoMatch = text.match(/Total\s+adeudado\s*\(Bs\)\s*([0-9.,]+)/i);
+                const banavihTotalMatch = text.match(/Total\s+a\s+Pagar\s*([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
+                const seniatTotalMatch = text.match(/TOTAL\s+A\s+PAGAR[^0-9]*([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
+                const monto91Match = text.match(/(?:91\s*[ΜM]ONTO\s*EN\s*Bs\.?|MONTO\s*EN\s*Bs\.?)\s*[0-9]{6,}\s+[A-ZÁÉÍÓÚÑ\s,.-]{10,}?\s+([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
+
+                if (ivssCargosMatch) {
+                    amountStr = cleanAndFormatAmountInput(ivssCargosMatch[1]);
+                } else if (totalAdeudadoMatch) {
+                    amountStr = cleanAndFormatAmountInput(totalAdeudadoMatch[1]);
+                } else if (banavihTotalMatch) {
+                    amountStr = cleanAndFormatAmountInput(banavihTotalMatch[1]);
+                } else if (seniatTotalMatch) {
+                    amountStr = cleanAndFormatAmountInput(seniatTotalMatch[1]);
+                } else if (monto91Match) {
+                    amountStr = cleanAndFormatAmountInput(monto91Match[1]);
+                } else {
+                    const allAmounts = Array.from(text.matchAll(/\b(\d{1,3}(?:[.,]\d{3})*[.,]\d{2})\b/g)).map(m => m[1]);
+                    if (allAmounts.length > 0) {
+                        amountStr = cleanAndFormatAmountInput(allAmounts[allAmounts.length - 1]);
+                    }
+                }
+            }
+
+            return { rif, clientName, category, taxType, period, dueDateIso, amountStr, concepts, notes };
         }
 
         function applySelectedPdfConcept(indexStr) {
