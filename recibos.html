@@ -6,7 +6,7 @@
     <title>Legal & Contable, S.C. - Relación de Obligaciones</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -14,6 +14,7 @@
                 extend: {
                     fontFamily: {
                         sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+                        serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
                         mono: ['"JetBrains Mono"', 'monospace']
                     }
                 }
@@ -41,7 +42,7 @@
         .rel-banner {
             background: linear-gradient(108deg, #0b2545 0%, #13315c 64%, #1e4e79 64.2%, #134074 100%);
             color: #ffffff;
-            padding: 16px 24px;
+            padding: 15px 24px;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -50,22 +51,68 @@
             print-color-adjust: exact;
         }
 
-        .rel-brand-wrap {
-            display: flex;
+        .rel-logo-card {
+            background: #ffffff;
+            color: #0b0f17;
+            border-radius: 8px;
+            padding: 6px 12px;
+            display: inline-flex;
             align-items: center;
-            gap: 12px;
+            gap: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
         }
 
-        .rel-logo-box {
-            width: 42px;
-            height: 42px;
-            border-radius: 10px;
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.22);
+        .rel-logo-monogram {
+            font-family: "Cormorant Garamond", Georgia, serif;
+            font-weight: 700;
+            color: #0b0f17;
+            line-height: 0.86;
             display: flex;
-            align-items: center;
-            justify-content: center;
+            flex-direction: column;
+            align-items: flex-start;
+            position: relative;
+            padding-right: 4px;
+        }
+
+        .rel-logo-l {
+            font-size: 26px;
+            line-height: 0.82;
+        }
+
+        .rel-logo-bottom {
+            display: flex;
+            align-items: baseline;
+            margin-top: -2px;
+        }
+
+        .rel-logo-amp {
+            font-size: 16px;
+            line-height: 1;
+            margin-right: 1px;
+        }
+
+        .rel-logo-c {
+            font-size: 27px;
+            line-height: 0.84;
+            margin-left: -2px;
+        }
+
+        .rel-logo-divider {
+            width: 1.5px;
+            height: 36px;
+            background: #1e293b;
             flex-shrink: 0;
+        }
+
+        .rel-logo-wordmark {
+            font-family: "Cormorant Garamond", Georgia, serif;
+            font-weight: 600;
+            color: #0b0f17;
+            font-size: 15px;
+            line-height: 1.02;
+            letter-spacing: 0.01em;
         }
 
         .rel-meta-grid {
@@ -314,13 +361,19 @@
     <script>
         function getBrandLogoMarkup() {
             return `
-                <div class="rel-logo-box" aria-hidden="true">
-                    <svg width="28" height="28" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <rect x="3" y="3" width="30" height="30" rx="7" fill="#0F294A" stroke="#38BDF8" stroke-width="1.5"/>
-                        <path d="M10 9.5V26.5H20.5" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M16 14.5H23.5C25.4 14.5 26.8 15.7 26.8 17.5C26.8 19.3 25.4 20.5 23.5 20.5H16V14.5Z" stroke="#FBBF24" stroke-width="2.2" stroke-linejoin="round"/>
-                        <path d="M16 20.5H24.2C26.2 20.5 27.6 21.8 27.6 23.6C27.6 25.4 26.2 26.5 24.2 26.5H16V20.5Z" stroke="#FBBF24" stroke-width="2.2" stroke-linejoin="round"/>
-                    </svg>
+                <div class="rel-logo-card" aria-label="Legal & Contable">
+                    <div class="rel-logo-monogram">
+                        <span class="rel-logo-l">L</span>
+                        <div class="rel-logo-bottom">
+                            <span class="rel-logo-amp">&amp;</span>
+                            <span class="rel-logo-c">C</span>
+                        </div>
+                    </div>
+                    <div class="rel-logo-divider"></div>
+                    <div class="rel-logo-wordmark">
+                        <div>Legal &amp;</div>
+                        <div>Contable.</div>
+                    </div>
                 </div>
             `;
         }
@@ -565,12 +618,7 @@
                 <article id="relation-sheet-capture" class="rel-sheet">
                     <div>
                         <div class="rel-banner">
-                            <div class="rel-brand-wrap">
-                                ${getBrandLogoMarkup()}
-                                <div class="text-lg sm:text-xl font-extrabold tracking-tight uppercase">
-                                    LEGAL Y CONTABLE, S.C.
-                                </div>
-                            </div>
+                            ${getBrandLogoMarkup()}
                             <div class="text-right leading-tight">
                                 <div class="text-sm sm:text-base font-extrabold tracking-wide uppercase">RELACIÓN DE</div>
                                 <div class="text-sm sm:text-base font-extrabold tracking-wide uppercase">OBLIGACIONES</div>
