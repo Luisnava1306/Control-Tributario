@@ -20,7 +20,7 @@
             }
         }
     </script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 </head>
 <body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col p-4 antialiased">
     <div class="w-full max-w-6xl mx-auto bg-white min-h-[88vh] rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col md:flex-row">
@@ -127,10 +127,6 @@
         let batchClientCount = 0;
         let extractedPdfConcepts = [];
 
-        if (window.pdfjsLib) {
-            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        }
-
         function setPdfStatus(msg, isError = false) {
             const el = document.getElementById('pdf-status-text');
             if (!el) return;
@@ -182,9 +178,14 @@
         }
 
         async function extractTextFromPdfFile(file) {
-            if (!window.pdfjsLib) throw new Error('No se cargó PDF.js');
+            if (!window.pdfjsLib) {
+                throw new Error('No cargó la librería PDF en el navegador (revisa conexión o bloqueadores).');
+            }
             const buffer = await file.arrayBuffer();
-            const doc = await pdfjsLib.getDocument({ data: buffer }).promise;
+            const doc = await pdfjsLib.getDocument({
+                data: buffer,
+                disableWorker: true
+            }).promise;
             const pagesText = [];
             for (let p = 1; p <= doc.numPages; p++) {
                 const page = await doc.getPage(p);
@@ -334,7 +335,6 @@
             const upper = String(text || '').toUpperCase();
             const notes = [];
 
-            // 1. RIF (excluyendo el RIF institucional del IVSS G-20004076-9)
             let rif = '';
             const rifMatches = Array.from(upper.matchAll(/\b([JVGECP])-?(\d{7,9})-?(\d)\b|\b([JVGECP])(\d{8,10})\b/g));
             for (const m of rifMatches) {
@@ -345,7 +345,6 @@
                 break;
             }
 
-            // 2. Razón social
             let clientName = '';
             const nameMatch = text.match(/(?:Nombre o raz[oó]n social|Nombre del Empleador):\s*([A-ZÁÉÍÓÚÑС0-9.,&\s-]+?)(?=\s+(?:SEDEBAT|SEDEMAT|IMSEDEMAT|Fecha:|C\.I\.|RIF:|N°\s*R\.?I\.?F\.?|N°\s*DECLARACI[OÓ]N|PER[IÍ]ODO|ESTADO:|N°\s*de\s*Trabajadores|Representante))/i);
             if (nameMatch) {
@@ -355,7 +354,6 @@
                 if (corpMatch) clientName = corpMatch[1].replace(/С/g, 'C').trim();
             }
 
-            // 3. Fecha de vencimiento
             let dueDateIso = '';
             const dueMatch = text.match(/(?:FECHA\s*VENCIMIENTO|Fecha de vencimiento|PAGUE ANTES DEL)[^0-9]*(\d{2}\/\d{2}\/\d{2,4})/i);
             if (dueMatch) {
@@ -365,13 +363,11 @@
                 notes.push('Vencimiento no indicado en el PDF');
             }
 
-            // 4. Conceptos múltiples si es deuda municipal con varios renglones
             const concepts = extractMunicipalDebtConcepts(text, dueDateIso);
             if (concepts.length > 1) {
                 notes.push(`Se detectaron ${concepts.length} conceptos en el PDF`);
             }
 
-            // 5. Categoría e Impuesto general
             const defaultCat = /ISAE|SEDEBAT|SEDEMAT|IMSEDEMAT|SERVICIO DESCONCENTRADO|ALCALD[IÍ]A/.test(upper)
                 ? 'Impuestos Municipales'
                 : 'Impuestos Nacionales (SENIAT)';
@@ -379,10 +375,8 @@
             let category = concepts[0]?.category || mappedTax.category;
             let taxType = concepts[0]?.taxType || mappedTax.taxType;
 
-            // 6. Período
             const period = concepts[0]?.period || detectPeriodFromPdfText(text);
 
-            // 7. Monto
             let amountStr = concepts[0]?.amountStr || '';
             if (!amountStr) {
                 const totalAdeudadoMatch = text.match(/Total\s+adeudado\s*\(Bs\)\s*([0-9.,]+)/i);
@@ -410,6 +404,29 @@
             }
 
             return { rif, clientName, category, taxType, period, dueDateIso, amountStr, concepts, notes };
+        }
+
+        function detectPeriodFromPdfText(text) {
+            const mmYyyyMatch = text.match(/PER[IÍ]ODO[^0-9]{0,15}(\d{2})\/(202[4-9]|2030)/i);
+            if (mmYyyyMatch && MONTH_NAMES_ES[mmYyyyMatch[1]]) {
+                return `${MONTH_NAMES_ES[mmYyyyMatch[1]]} ${mmYyyyMatch[2]}`;
+            }
+
+            const norm = normalizeSearchText(text);
+            const yearMatch = text.match(/\b(202[4-9]|2030)\b/);
+            const year = yearMatch ? yearMatch[1] : '2026';
+
+            for (const monthName of ORDERED_MONTHS) {
+                if (norm.includes(normalizeSearchText(monthName))) {
+                    return `${monthName} ${year}`;
+                }
+            }
+
+            const rangeMatch = text.match(/\b\d{2}\/(\d{2})\/(202[4-9]|2030)\b/);
+            if (rangeMatch && MONTH_NAMES_ES[rangeMatch[1]]) {
+                return `${MONTH_NAMES_ES[rangeMatch[1]]} ${rangeMatch[2]}`;
+            }
+            return '';
         }
 
         function applySelectedPdfConcept(indexStr) {
@@ -512,7 +529,7 @@
                 setPdfNotes(parsed.notes);
             } catch (err) {
                 console.error(err);
-                setPdfStatus(`No se pudo leer "${file.name}".`, true);
+                setPdfStatus(`No se pudo leer "${file.name}": ${err?.message || 'error al procesar'}.`, true);
             }
         }
 
