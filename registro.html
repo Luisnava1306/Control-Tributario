@@ -197,21 +197,28 @@
         }
 
         function parseDateToIso(dateStr) {
-            const raw = String(dateStr || '').trim();
-            const m4 = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-            if (m4) return `${m4[3]}-${m4[2]}-${m4[1]}`;
-            const m2 = raw.match(/^(\d{2})\/(\d{2})\/(\d{2})$/);
-            if (m2) return `20${m2[3]}-${m2[2]}-${m2[1]}`;
+            const raw = String(dateStr || '').replace(/\s+/g, '').trim();
+            const m4 = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+            if (m4) return `${m4[3]}-${m4[2].padStart(2, '0')}-${m4[1].padStart(2, '0')}`;
+            const m2 = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2})$/);
+            if (m2) return `20${m2[3]}-${m2[2].padStart(2, '0')}-${m2[1].padStart(2, '0')}`;
             return '';
         }
 
+        function isIvssDocument(upperText) {
+            return /INSTITUTO\s+VENEZOLANO\s+DE\s+LOS\s+SEGUROS\s+SOCIALES|SEGUROS\s+SOCIALES|SEGURO\s+SOCIAL|\bIVSS\b|\bS\.?S\.?O\.?\b|NRO\.?\s*EMPLEADOR|TOTALES\s+CARGOS\s+ACTUALES/.test(upperText);
+        }
+
         function detectPeriodFromSnippet(snippet, fallbackYear = '2026') {
-            const mmSlashYyyy = snippet.match(/\b(\d{2})\/(202[4-9]|2030)\b/);
-            if (mmSlashYyyy && MONTH_NAMES_ES[mmSlashYyyy[1]]) {
-                return `${MONTH_NAMES_ES[mmSlashYyyy[1]]} ${mmSlashYyyy[2]}`;
+            const mmSlashYyyy = String(snippet || '').match(/\b(\d{1,2})\s*[\/-]\s*(202[4-9]|2030)\b/);
+            if (mmSlashYyyy) {
+                const mmKey = mmSlashYyyy[1].padStart(2, '0');
+                if (MONTH_NAMES_ES[mmKey]) {
+                    return `${MONTH_NAMES_ES[mmKey]} ${mmSlashYyyy[2]}`;
+                }
             }
             const norm = normalizeSearchText(snippet);
-            const yrMatch = snippet.match(/\b(202[4-9]|2030)\b/);
+            const yrMatch = String(snippet || '').match(/\b(202[4-9]|2030)\b/);
             const yr = yrMatch ? yrMatch[1] : fallbackYear;
             for (const monthName of ORDERED_MONTHS) {
                 if (norm.includes(normalizeSearchText(monthName))) {
@@ -221,17 +228,43 @@
             return '';
         }
 
+        function detectPeriodFromPdfText(text) {
+            const explicitPeriodMatch = String(text || '').match(/PER[IÍ]ODO\s*:?\s*(\d{1,2})\s*[\/-]\s*(202[4-9]|2030)/i);
+            if (explicitPeriodMatch) {
+                const mmKey = explicitPeriodMatch[1].padStart(2, '0');
+                if (MONTH_NAMES_ES[mmKey]) {
+                    return `${MONTH_NAMES_ES[mmKey]} ${explicitPeriodMatch[2]}`;
+                }
+            }
+
+            const rangeMatch = String(text || '').match(/\b\d{2}\/(\d{2})\/(202[4-9]|2030)\b/);
+            if (rangeMatch && MONTH_NAMES_ES[rangeMatch[1]]) {
+                return `${MONTH_NAMES_ES[rangeMatch[1]]} ${rangeMatch[2]}`;
+            }
+
+            const norm = normalizeSearchText(text);
+            const yearMatch = String(text || '').match(/\b(202[4-9]|2030)\b/);
+            const year = yearMatch ? yearMatch[1] : '2026';
+
+            for (const monthName of ORDERED_MONTHS) {
+                if (norm.includes(normalizeSearchText(monthName))) {
+                    return `${monthName} ${year}`;
+                }
+            }
+            return '';
+        }
+
         function mapTaxFromSnippet(snippetUpper, defaultCategory = 'Impuestos Nacionales (SENIAT)') {
-            if (/INSTITUTO VENEZOLANO DE LOS SEGUROS SOCIALES|\bSSO\b|\bIVSS\b|SEGURO SOCIAL/.test(snippetUpper)) {
+            if (isIvssDocument(snippetUpper)) {
                 return { category: 'Parafiscales', taxType: 'SSO / IVSS - Seguro Social Obligatorio' };
             }
-            if (/RPVH|FAOV|FONDO DE AHORRO OBLIGATORIO PARA LA VIVIENDA|BANAVIH|VIVIENDA Y H[AÁ]BITAT/.test(snippetUpper)) {
+            if (/RPVH|FAOV|FONDO\s+DE\s+AHORRO\s+OBLIGATORIO\s+PARA\s+LA\s+VIVIENDA|BANAVIH|VIVIENDA\s+Y\s+H[AÁ]BITAT/.test(snippetUpper)) {
                 return { category: 'Parafiscales', taxType: 'RPVH - Régimen Prestacional de Vivienda y Hábitat' };
             }
             if (/INCES/.test(snippetUpper)) {
                 return { category: 'Parafiscales', taxType: 'INCES - Instituto Nacional de Capacitación y Educación Socialista' };
             }
-            if (/CLAD|ANTI DROGAS/.test(snippetUpper)) {
+            if (/CLAD|ANTI\s*DROGAS/.test(snippetUpper)) {
                 return { category: 'Parafiscales', taxType: 'CLAD - Contribución Ley Anti Drogas' };
             }
             if (/FONACIT/.test(snippetUpper)) {
@@ -249,13 +282,13 @@
             if (/PUBLICIDAD/.test(snippetUpper)) {
                 return { category: 'Impuestos Municipales', taxType: 'Publicidad y Propaganda' };
             }
-            if (/ANTICIPO|ISLR DECLARADO POR ANTICIPADO|FORMA\s*99044/.test(snippetUpper)) {
+            if (/ANTICIPO|ISLR\s+DECLARADO\s+POR\s+ANTICIPADO|FORMA\s*99044/.test(snippetUpper)) {
                 return { category: 'Impuestos Nacionales (SENIAT)', taxType: 'Anticipo ISLR (quincenal)' };
             }
-            if (/RISLR|RETENCIONES DE ISLR|FORMA\s*99074/.test(snippetUpper)) {
+            if (/RISLR|RETENCIONES\s+DE\s+ISLR|FORMA\s*99074/.test(snippetUpper)) {
                 return { category: 'Impuestos Nacionales (SENIAT)', taxType: 'RISLR - Retenciones de ISLR' };
             }
-            if (/RIVA|RETENCIONES DE IVA/.test(snippetUpper)) {
+            if (/RIVA|RETENCIONES\s+DE\s+IVA/.test(snippetUpper)) {
                 return { category: 'Impuestos Nacionales (SENIAT)', taxType: 'RIVA - Retenciones de IVA' };
             }
             if (/IGTF/.test(snippetUpper)) {
@@ -264,10 +297,10 @@
             if (/PENSIONES/.test(snippetUpper)) {
                 return { category: 'Impuestos Nacionales (SENIAT)', taxType: 'Contribución a las Pensiones' };
             }
-            if (/\bIVA\b|IMPUESTO AL VALOR AGREGADO|FORMA\s*99030/.test(snippetUpper)) {
+            if (/\bIVA\b|IMPUESTO\s+AL\s+VALOR\s+AGREGADO|FORMA\s*99030/.test(snippetUpper)) {
                 return { category: 'Impuestos Nacionales (SENIAT)', taxType: 'IVA - Impuesto al Valor Agregado' };
             }
-            if (/ISLR|IMPUESTO SOBRE LA RENTA/.test(snippetUpper)) {
+            if (/ISLR|IMPUESTO\s+SOBRE\s+LA\s+RENTA/.test(snippetUpper)) {
                 return { category: 'ISLR (Anual)', taxType: 'ISLR - Declaración Definitiva Anual' };
             }
             return { category: defaultCategory, taxType: '' };
@@ -331,31 +364,9 @@
             return concepts;
         }
 
-        function detectPeriodFromPdfText(text) {
-            const mmYyyyMatch = text.match(/PER[IÍ]ODO[^0-9]{0,15}(\d{2})\/(202[4-9]|2030)/i);
-            if (mmYyyyMatch && MONTH_NAMES_ES[mmYyyyMatch[1]]) {
-                return `${MONTH_NAMES_ES[mmYyyyMatch[1]]} ${mmYyyyMatch[2]}`;
-            }
-
-            const norm = normalizeSearchText(text);
-            const yearMatch = text.match(/\b(202[4-9]|2030)\b/);
-            const year = yearMatch ? yearMatch[1] : '2026';
-
-            for (const monthName of ORDERED_MONTHS) {
-                if (norm.includes(normalizeSearchText(monthName))) {
-                    return `${monthName} ${year}`;
-                }
-            }
-
-            const rangeMatch = text.match(/\b\d{2}\/(\d{2})\/(202[4-9]|2030)\b/);
-            if (rangeMatch && MONTH_NAMES_ES[rangeMatch[1]]) {
-                return `${MONTH_NAMES_ES[rangeMatch[1]]} ${rangeMatch[2]}`;
-            }
-            return '';
-        }
-
-        function parsePdfObligationFields(text) {
+        function parsePdfObligationFields(text, fileName = '') {
             const upper = String(text || '').toUpperCase();
+            const upperFile = String(fileName || '').toUpperCase();
             const notes = [];
 
             // 1. RIF (excluyendo el RIF institucional del IVSS G-20004076-9)
@@ -381,7 +392,7 @@
 
             // 3. Fecha de vencimiento
             let dueDateIso = '';
-            const dueMatch = text.match(/(?:FECHA\s*VENCIMIENTO|Fecha de vencimiento|PAGUE ANTES DEL)[^0-9]*(\d{2}\/\d{2}\/\d{2,4})/i);
+            const dueMatch = text.match(/(?:FECHA\s*VENCIMIENTO|Fecha\s+de\s+vencimiento|PAGUE\s+ANTES\s+DEL)\s*:?\s*(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})/i);
             if (dueMatch) {
                 dueDateIso = parseDateToIso(dueMatch[1]);
             }
@@ -395,16 +406,29 @@
                 notes.push(`Se detectaron ${concepts.length} conceptos en el PDF`);
             }
 
-            // 5. Categoría e Impuesto
-            const defaultCat = /ISAE|SEDEBAT|SEDEMAT|IMSEDEMAT|SERVICIO DESCONCENTRADO|ALCALD[IÍ]A/.test(upper)
-                ? 'Impuestos Municipales'
-                : 'Impuestos Nacionales (SENIAT)';
-            const mappedTax = mapTaxFromSnippet(upper, defaultCat);
+            // 5. Categoría e Impuesto (validando también el nombre del archivo como apoyo)
+            const ivssFlag = isIvssDocument(upper) || /IVSS|SSO/.test(upperFile);
+            const defaultCat = ivssFlag
+                ? 'Parafiscales'
+                : /ISAE|SEDEBAT|SEDEMAT|IMSEDEMAT|SERVICIO\s+DESCONCENTRADO|ALCALD[IÍ]A/.test(upper)
+                    ? 'Impuestos Municipales'
+                    : 'Impuestos Nacionales (SENIAT)';
+
+            const mappedTax = ivssFlag
+                ? { category: 'Parafiscales', taxType: 'SSO / IVSS - Seguro Social Obligatorio' }
+                : mapTaxFromSnippet(upper, defaultCat);
+
             let category = concepts[0]?.category || mappedTax.category;
             let taxType = concepts[0]?.taxType || mappedTax.taxType;
 
             // 6. Período
-            const period = concepts[0]?.period || detectPeriodFromPdfText(text);
+            let period = concepts[0]?.period || detectPeriodFromPdfText(text);
+            if (!period && upperFile) {
+                const filePeriod = upperFile.match(/PERIODO\s*(\d{1,2})[-_](202[4-9]|2030)/i);
+                if (filePeriod && MONTH_NAMES_ES[filePeriod[1].padStart(2, '0')]) {
+                    period = `${MONTH_NAMES_ES[filePeriod[1].padStart(2, '0')]} ${filePeriod[2]}`;
+                }
+            }
 
             // 7. Monto
             let amountStr = concepts[0]?.amountStr || '';
@@ -484,7 +508,7 @@
                     return;
                 }
 
-                const parsed = parsePdfObligationFields(text);
+                const parsed = parsePdfObligationFields(text, file.name || '');
 
                 if (parsed.rif) {
                     document.getElementById('ob-rif').value = parsed.rif;
