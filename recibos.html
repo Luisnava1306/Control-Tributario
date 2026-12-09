@@ -25,8 +25,8 @@
             background: #ffffff;
             color: #0f172a;
             width: 100%;
-            max-width: 816px; /* ~8.5in carta a 96dpi */
-            min-height: 1056px; /* ~11in carta a 96dpi */
+            max-width: 816px;
+            min-height: 1056px;
             margin: 0 auto;
             display: flex;
             flex-direction: column;
@@ -88,21 +88,28 @@
             text-transform: uppercase;
             font-size: 10px;
             letter-spacing: 0.04em;
-            padding: 6px 8px;
+            padding: 5px 8px;
             border: 1px solid #102a43;
+            white-space: nowrap;
         }
 
         .rel-table td {
-            padding: 5px 8px;
+            padding: 4px 8px;
             border: 1px solid #cbd5e1;
             vertical-align: middle;
+            line-height: 1.25;
+        }
+
+        .rel-cat-cell {
+            white-space: nowrap;
         }
 
         .rel-subrow td {
             background: #f8fafc;
             font-size: 10.5px;
             color: #1e293b;
-            padding: 4px 8px;
+            padding: 3.5px 8px;
+            line-height: 1.2;
         }
 
         .rel-subrow-company td {
@@ -110,7 +117,8 @@
             font-weight: 700;
             color: #0f172a;
             border-top: 1.5px solid #64748b;
-            padding: 5px 8px;
+            padding: 4.5px 8px;
+            line-height: 1.25;
         }
 
         .rel-summary-box {
@@ -296,6 +304,21 @@
             return s;
         }
 
+        function formatSingleLineCategory(categoryStr, taxTypeStr) {
+            const raw = String(categoryStr || '').trim();
+            const upper = `${raw} ${String(taxTypeStr || '')}`.toUpperCase();
+            if (/SENIAT|ISLR/.test(upper) && !raw.toUpperCase().includes('MUNICIPAL')) {
+                return 'SENIAT';
+            }
+            if (/MUNICIPAL|ISAE|ASEO|GAS|TASA|LICENCIA|PUBLICIDAD/.test(upper)) {
+                return 'Impuestos Municipales';
+            }
+            if (/PARAFISCAL|IVSS|SSO|INCES|RPVH|FAOV|BANAVIH|FONACIT|CLAD/.test(upper)) {
+                return 'Parafiscales';
+            }
+            return raw || 'SENIAT';
+        }
+
         function classifyRelationBucket(categoryStr, taxTypeStr) {
             const combined = `${String(categoryStr || '')} ${String(taxTypeStr || '')}`.toUpperCase();
             if (combined.includes('PARAFISCAL') || /IVSS|SSO|INCES|RPVH|FAOV|BANAVIH|FONACIT|CLAD|ANTI\s*DROGAS/.test(combined)) {
@@ -370,7 +393,7 @@
 
                 entry.items.push({
                     obligation: String(ob.taxType || ob.tax || 'Obligación Tributaria').trim(),
-                    category: String(ob.category || 'Impuestos Nacionales (SENIAT)').trim(),
+                    category: formatSingleLineCategory(ob.category, ob.taxType),
                     dueDate: formatDueDateShort(ob.dueDate),
                     status: String(ob.status || 'Por pagar').trim(),
                     amount,
@@ -418,16 +441,16 @@
                     const rowsHtml = comp.items.map(item => `
                         <tr>
                             <td class="text-slate-900 font-medium">${escapeHtmlText(item.obligation)}</td>
-                            <td class="text-center text-slate-700">${escapeHtmlText(item.category)}</td>
-                            <td class="text-center font-mono text-slate-700">${escapeHtmlText(item.dueDate)}</td>
-                            <td class="text-center text-slate-700">${escapeHtmlText(item.status)}</td>
-                            <td class="text-right font-mono font-semibold text-slate-900">${formatBsAmount(item.amount)}</td>
+                            <td class="rel-cat-cell text-center text-slate-700">${escapeHtmlText(item.category)}</td>
+                            <td class="text-center font-mono text-slate-700 whitespace-nowrap">${escapeHtmlText(item.dueDate)}</td>
+                            <td class="text-center text-slate-700 whitespace-nowrap">${escapeHtmlText(item.status)}</td>
+                            <td class="text-right font-mono font-semibold text-slate-900 whitespace-nowrap">${formatBsAmount(item.amount)}</td>
                         </tr>
                     `).join('');
 
                     return `
-                        <div class="mb-5">
-                            <div class="text-[11.5px] font-bold text-slate-900 mb-1.5 flex items-center gap-1.5">
+                        <div class="mb-4">
+                            <div class="text-[11.5px] font-bold text-slate-900 mb-1 flex items-center gap-1.5">
                                 <span class="text-slate-800">•</span>
                                 <span>Empresa: ${companyHeading}</span>
                             </div>
@@ -435,10 +458,10 @@
                                 <thead>
                                     <tr>
                                         <th class="text-left">OBLIGACIÓN</th>
-                                        <th class="text-center w-36">CATEGORÍA</th>
+                                        <th class="text-center w-44">CATEGORÍA</th>
                                         <th class="text-center w-24">VENCE</th>
-                                        <th class="text-center w-28">ESTATUS</th>
-                                        <th class="text-right w-28">MONTO Bs.</th>
+                                        <th class="text-center w-24">ESTATUS</th>
+                                        <th class="text-right w-28">MONTO BS.</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -484,7 +507,7 @@
                         </div>
 
                         <div class="px-6 pt-4 pb-2">
-                            <div class="rel-meta-grid mb-4">
+                            <div class="rel-meta-grid mb-3.5">
                                 <div class="rel-meta-cell">
                                     <span class="font-bold text-slate-900">Control:</span>
                                     <span class="font-mono text-slate-800">${escapeHtmlText(data.controlCode)}</span>
