@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Legal & Contable. - Recibos y Consultas</title>
+    <title>Legal & Contable, S.C. - Relación de Obligaciones</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -20,282 +20,703 @@
             }
         }
     </script>
+    <style>
+        .rel-sheet {
+            background: #ffffff;
+            color: #0f172a;
+            width: 100%;
+            max-width: 816px; /* ~8.5in carta a 96dpi */
+            min-height: 1056px; /* ~11in carta a 96dpi */
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.14);
+            border: 1px solid #cbd5e1;
+        }
+
+        .rel-banner {
+            background: linear-gradient(108deg, #0b2545 0%, #13315c 64%, #1e4e79 64.2%, #134074 100%);
+            color: #ffffff;
+            padding: 18px 26px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .rel-meta-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            border: 1px solid #1e293b;
+            font-size: 11px;
+            width: 440px;
+            max-width: 100%;
+            margin-left: auto;
+        }
+
+        .rel-meta-cell {
+            padding: 5px 9px;
+            border-bottom: 1px solid #cbd5e1;
+            border-right: 1px solid #cbd5e1;
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .rel-meta-cell:nth-child(2n) {
+            border-right: none;
+        }
+
+        .rel-meta-cell:nth-last-child(-n+2) {
+            border-bottom: none;
+        }
+
+        .rel-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+        }
+
+        .rel-table th {
+            background: #102a43;
+            color: #ffffff;
+            font-weight: 700;
+            text-transform: uppercase;
+            font-size: 10px;
+            letter-spacing: 0.04em;
+            padding: 6px 8px;
+            border: 1px solid #102a43;
+        }
+
+        .rel-table td {
+            padding: 5px 8px;
+            border: 1px solid #cbd5e1;
+            vertical-align: middle;
+        }
+
+        .rel-subrow td {
+            background: #f8fafc;
+            font-size: 10.5px;
+            color: #1e293b;
+            padding: 4px 8px;
+        }
+
+        .rel-subrow-company td {
+            background: #eef2f6;
+            font-weight: 700;
+            color: #0f172a;
+            border-top: 1.5px solid #64748b;
+            padding: 5px 8px;
+        }
+
+        .rel-summary-box {
+            width: 340px;
+            max-width: 100%;
+            margin-left: auto;
+            border: 1px solid #102a43;
+            border-collapse: collapse;
+            font-size: 10.5px;
+        }
+
+        .rel-summary-box td {
+            border: 1px solid #cbd5e1;
+            padding: 5px 9px;
+        }
+
+        .rel-summary-label {
+            font-weight: 700;
+            color: #0f172a;
+            background: #ffffff;
+        }
+
+        .rel-summary-val {
+            font-family: "JetBrains Mono", monospace;
+            text-align: right;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .rel-summary-total td {
+            background: #102a43;
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 11.5px;
+            border-color: #102a43;
+            padding: 6px 9px;
+        }
+
+        .rel-footer {
+            background: linear-gradient(90deg, #1e5c8a 0%, #1e5c8a 34%, #102a43 34.2%, #102a43 100%);
+            color: #ffffff;
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-align: right;
+            padding: 5px 18px;
+            text-transform: uppercase;
+        }
+
+        @media print {
+            @page {
+                size: letter portrait;
+                margin: 0.45in;
+            }
+            body {
+                background: #ffffff !important;
+                padding: 0 !important;
+            }
+            #sidebar-nav,
+            #top-header,
+            .no-print {
+                display: none !important;
+            }
+            .app-shell {
+                border: none !important;
+                box-shadow: none !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+            }
+            .app-main {
+                padding: 0 !important;
+            }
+            .rel-sheet {
+                box-shadow: none !important;
+                border: none !important;
+                max-width: 100% !important;
+                min-height: auto !important;
+            }
+        }
+    </style>
 </head>
 <body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col p-4 antialiased">
-    <div class="w-full max-w-6xl mx-auto bg-white min-h-[88vh] rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col md:flex-row">
+    <div class="app-shell w-full max-w-6xl mx-auto bg-white min-h-[88vh] rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col md:flex-row">
         <aside id="sidebar-nav" class="hidden w-full md:w-64 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 flex flex-col justify-between shrink-0"></aside>
 
         <div class="flex-1 min-w-0 flex flex-col">
             <header id="top-header" class="bg-slate-50/80 border-b border-slate-200 px-6 py-3.5 flex flex-wrap justify-between items-center gap-3"></header>
 
-            <main class="p-6 flex-1 min-w-0 bg-white">
-                <div class="bg-slate-50/80 p-6 rounded-2xl border border-slate-200 space-y-6">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 border-b border-slate-200 pb-5">
+            <main class="app-main p-6 flex-1 min-w-0 bg-slate-100/70 space-y-5">
+                <section class="no-print bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
                         <div>
-                            <label class="text-xs font-medium text-slate-700 mb-1 block">Consultar por grupo de empresas</label>
-                            <select id="query-group" onchange="handleGroupQuery(this.value)" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-sm font-medium focus:border-blue-600 focus:outline-none transition">
-                                <option value="">-- Seleccionar grupo --</option>
+                            <label for="rel-mode" class="block font-semibold text-slate-700 mb-1">Tipo de emisión</label>
+                            <select id="rel-mode" onchange="handleRelationModeChange()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 font-medium focus:border-blue-600 focus:outline-none">
+                                <option value="group">Por Grupo Empresarial</option>
+                                <option value="client">Por Cliente / Empresa</option>
                             </select>
                         </div>
+
                         <div>
-                            <label class="text-xs font-medium text-slate-700 mb-1 block">O consultar empresa específica</label>
-                            <select id="query-client" onchange="handleClientQuery(this.value)" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-sm font-medium focus:border-blue-600 focus:outline-none transition">
-                                <option value="">-- Seleccionar empresa --</option>
+                            <label for="rel-target" class="block font-semibold text-slate-700 mb-1">Grupo / Cliente</label>
+                            <select id="rel-target" onchange="renderRelationPreview()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 font-medium focus:border-blue-600 focus:outline-none"></select>
+                        </div>
+
+                        <div>
+                            <label for="rel-period" class="block font-semibold text-slate-700 mb-1">Periodo</label>
+                            <select id="rel-period" onchange="renderRelationPreview()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 font-medium focus:border-blue-600 focus:outline-none"></select>
+                        </div>
+
+                        <div>
+                            <label for="rel-status" class="block font-semibold text-slate-700 mb-1">Estatus</label>
+                            <select id="rel-status" onchange="renderRelationPreview()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 font-medium focus:border-blue-600 focus:outline-none">
+                                <option value="ALL">Todos</option>
+                                <option value="Por pagar">Por pagar</option>
+                                <option value="Enviado al cliente">Enviado al cliente</option>
+                                <option value="Pagado">Pagado</option>
+                                <option value="Vencido">Vencido</option>
                             </select>
+                        </div>
+
+                        <div>
+                            <label for="rel-control" class="block font-semibold text-slate-700 mb-1">N° Control</label>
+                            <input type="text" id="rel-control" oninput="renderRelationPreview()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 font-mono font-semibold focus:border-blue-600 focus:outline-none" />
                         </div>
                     </div>
-                    <div id="query-results"></div>
-                </div>
-            </main>
-        </div>
-    </div>
 
-    <div id="png-preview-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 p-4 flex items-center justify-center">
-        <div class="bg-white rounded-2xl border border-slate-200 max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
-            <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap justify-between items-center gap-2 bg-slate-50">
-                <div>
-                    <h4 id="png-preview-title" class="text-sm font-bold text-slate-900">Vista previa del comprobante PNG (Tamaño Carta)</h4>
-                    <p class="text-[11px] text-slate-500">Haz clic en <strong>Guardar PNG</strong> para descargar o clic derecho sobre la hoja.</p>
-                </div>
-                <div class="flex items-center gap-2">
-                    <button type="button" onclick="downloadCurrentPreviewPages()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-xl text-xs font-medium transition">Guardar PNG</button>
-                    <button type="button" onclick="closePngPreviewModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-1.5 rounded-xl text-xs font-semibold transition">Cerrar</button>
-                </div>
-            </div>
-            <div id="png-preview-pages" class="p-4 overflow-auto bg-slate-100 flex flex-col items-center gap-5"></div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                        <span id="rel-summary-hint" class="text-[11px] text-slate-500">Formato carta · Desglose por empresa, subtotales por categoría y total general.</span>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="copyRelationSummaryText()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 px-3.5 py-2 rounded-xl text-xs font-semibold transition">
+                                📋 Copiar resumen
+                            </button>
+                            <button type="button" onclick="window.print()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-semibold transition">
+                                🖨️ Imprimir / Guardar PDF
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <div id="relation-preview-container" class="overflow-x-auto pb-4"></div>
+            </main>
         </div>
     </div>
 
     <script src="js/core.js"></script>
     <script src="js/nav.js"></script>
     <script>
-        let lastGeneratedPages = [];
+        function parseAmountToNumber(val) {
+            if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+            const raw = String(val || '').trim();
+            if (!raw) return 0;
 
-        function syncReceiptSelectors() {
-            const gEl = document.getElementById('query-group');
-            const cEl = document.getElementById('query-client');
-            if (gEl) {
-                const prevG = gEl.value || '';
-                gEl.innerHTML = '<option value="">-- Seleccionar grupo --</option>' +
-                    groups.map(g => `<option value="${escapeHtmlText(g.name)}">${escapeHtmlText(g.name)}</option>`).join('');
-                gEl.value = prevG;
+            const decMatch = raw.match(/^(.*?)[.,](\d{2})$/);
+            if (decMatch) {
+                const intDigits = decMatch[1].replace(/\D/g, '') || '0';
+                const num = Number(`${intDigits}.${decMatch[2]}`);
+                return Number.isFinite(num) ? num : 0;
             }
-            if (cEl) {
-                const prevC = cEl.value || '';
-                cEl.innerHTML = '<option value="">-- Seleccionar empresa --</option>' +
-                    clients.map(c => `<option value="${escapeHtmlText(c.name)}">${escapeHtmlText(c.name)}</option>`).join('');
-                cEl.value = prevC;
+
+            const onlyDigits = raw.replace(/\D/g, '');
+            const num = Number(onlyDigits || '0');
+            return Number.isFinite(num) ? num : 0;
+        }
+
+        function formatBsAmount(amountNum) {
+            const safe = Number.isFinite(amountNum) ? amountNum : 0;
+            const fixed = Math.abs(safe).toFixed(2);
+            const [intPart, decPart] = fixed.split('.');
+            const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            return `${safe < 0 ? '-' : ''}${formattedInt},${decPart}`;
+        }
+
+        function formatDueDateShort(isoOrStr) {
+            const s = String(isoOrStr || '').trim();
+            if (!s) return '-';
+            const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (isoMatch) return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
+            const dmyMatch = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+            if (dmyMatch) {
+                const yr = dmyMatch[3].length === 2 ? `20${dmyMatch[3]}` : dmyMatch[3];
+                return `${dmyMatch[1].padStart(2, '0')}/${dmyMatch[2].padStart(2, '0')}/${yr}`;
             }
+            return s;
         }
 
-        function groupObligationsByCategory(obsList) {
-            const map = {};
-            obsList.forEach(o => {
-                const cat = o.category || 'Sin categoría';
-                if (!map[cat]) map[cat] = { items: [], subtotal: 0 };
-                map[cat].items.push(o);
-                map[cat].subtotal += parseToNumber(o.amountStr);
-            });
-            return map;
+        function classifyRelationBucket(categoryStr, taxTypeStr) {
+            const combined = `${String(categoryStr || '')} ${String(taxTypeStr || '')}`.toUpperCase();
+            if (combined.includes('PARAFISCAL') || /IVSS|SSO|INCES|RPVH|FAOV|BANAVIH|FONACIT|CLAD|ANTI\s*DROGAS/.test(combined)) {
+                return 'parafiscales';
+            }
+            if (combined.includes('MUNICIPAL') || /ISAE|SEDEBAT|SEDEMAT|IMSEDEMAT|ASEO|GAS|PUBLICIDAD|TASA|SOLVENCIA|LICENCIA/.test(combined)) {
+                return 'municipal';
+            }
+            return 'seniat';
         }
 
-        function showPngPreviewModal(pages, baseTitle) {
-            const modal = document.getElementById('png-preview-modal');
-            const pagesContainer = document.getElementById('png-preview-pages');
-            const titleEl = document.getElementById('png-preview-title');
-            if (!modal || !pagesContainer) return;
-            lastGeneratedPages = pages;
-            if (titleEl) titleEl.textContent = `${baseTitle} (${pages.length} hoja(s) tamaño carta)`;
-            pagesContainer.innerHTML = '';
-            pages.forEach((p, idx) => {
-                const card = document.createElement('div');
-                card.className = 'w-full max-w-3xl bg-white border border-slate-300 rounded-xl p-3 shadow-sm space-y-2';
-                card.innerHTML = `
-                    <div class="flex justify-between items-center text-xs text-slate-600 px-1">
-                        <span class="font-semibold text-slate-800">Hoja ${idx + 1} de ${pages.length}</span>
-                        <a href="${p.dataUrl}" download="${escapeHtmlText(p.fileName)}" class="text-blue-600 hover:underline font-medium">Descargar esta hoja ↓</a>
-                    </div>
-                    <img src="${p.dataUrl}" alt="${escapeHtmlText(p.fileName)}" class="w-full h-auto border border-slate-200 bg-white block" />
-                `;
-                pagesContainer.appendChild(card);
-            });
-            modal.classList.remove('hidden');
+        function getClientGroupName(ob) {
+            if (ob.group && String(ob.group).trim()) return String(ob.group).trim();
+            if (typeof resolveMatchingClient === 'function') {
+                const c = resolveMatchingClient(ob.rif || '', ob.clientName || '');
+                if (c && c.group) return String(c.group).trim();
+            }
+            return '';
         }
 
-        function downloadCurrentPreviewPages() {
-            lastGeneratedPages.forEach((p, idx) => {
-                setTimeout(() => {
-                    const link = document.createElement('a');
-                    link.href = p.dataUrl;
-                    link.download = p.fileName;
-                    link.click();
-                }, idx * 200);
-            });
+        function getClientRifDisplay(ob) {
+            if (ob.rif && String(ob.rif).trim() && String(ob.rif).trim() !== 'S/N') {
+                return String(ob.rif).trim();
+            }
+            if (typeof resolveMatchingClient === 'function') {
+                const c = resolveMatchingClient('', ob.clientName || '');
+                if (c && c.rif) return String(c.rif).trim();
+            }
+            return '';
         }
 
-        function closePngPreviewModal() {
-            document.getElementById('png-preview-modal')?.classList.add('hidden');
-        }
+        function buildRelationData({ mode, targetValue, periodValue, statusValue, controlCode }) {
+            const list = Array.isArray(obligations) ? obligations : [];
 
-        function generateReceiptPng(name, isGroup = false) {
-            const safeName = String(name || '').trim();
-            const targetNorm = normalizeSearchText(safeName);
-            const items = isGroup
-                ? obligations.filter(o => o.status !== 'Pagado' && normalizeSearchText(o.group || resolveMatchingClient(o.rif, o.clientName)?.group || '') === targetNorm)
-                : obligations.filter(o => o.status !== 'Pagado' && obligationMatchesClient(o, resolveMatchingClient('', safeName) || { name: safeName }));
+            const filtered = list.filter(ob => {
+                const obPeriod = String(ob.period || '').trim();
+                const obStatus = String(ob.status || 'Por pagar').trim();
+                const obGroup = getClientGroupName(ob);
+                const obClient = String(ob.clientName || '').trim();
 
-            const total = items.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
-            const canvas = document.createElement('canvas');
-            canvas.width = LETTER_WIDTH;
-            canvas.height = LETTER_HEIGHT;
-            const ctx = canvas.getContext('2d');
-            if (!ctx) return;
+                if (periodValue && periodValue !== 'ALL' && obPeriod !== periodValue) return false;
+                if (statusValue && statusValue !== 'ALL' && obStatus !== statusValue) return false;
 
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, LETTER_WIDTH, LETTER_HEIGHT);
-            ctx.fillStyle = '#142842';
-            ctx.fillRect(0, 0, LETTER_WIDTH, 88);
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 24px sans-serif';
-            ctx.fillText('LEGAL Y CONTABLE, S.C. — RECIBO DE OBLIGACIONES', 36, 52);
-
-            ctx.fillStyle = '#0f172a';
-            ctx.font = 'bold 17px sans-serif';
-            ctx.fillText(`${isGroup ? 'Grupo' : 'Cliente'}: ${safeName}`, 36, 132);
-
-            let y = 178;
-            items.forEach(o => {
-                if (y > LETTER_HEIGHT - 120) return;
-                ctx.font = '14px sans-serif';
-                ctx.fillStyle = '#0f172a';
-                ctx.fillText(`${o.clientName} · ${o.taxType} (${o.period || 'N/A'} · Vence ${formatDate(o.dueDate)})`, 36, y);
-                ctx.font = 'bold 14px monospace';
-                ctx.textAlign = 'right';
-                ctx.fillText(`Bs. ${o.amountStr || '0,00'}`, LETTER_WIDTH - 36, y);
-                ctx.textAlign = 'left';
-                y += 32;
-            });
-
-            ctx.font = 'bold 18px monospace';
-            ctx.fillText(`TOTAL PENDIENTE: Bs. ${formatCurrency(total)}`, 36, LETTER_HEIGHT - 55);
-
-            const slug = `Recibo_${safeName.replace(/[^a-zA-Z0-9_-]+/g, '_') || 'Comprobante'}`;
-            showPngPreviewModal([{ dataUrl: canvas.toDataURL('image/png'), fileName: `${slug}.png` }], `Recibo - ${safeName}`);
-        }
-
-        function handleClientQuery(clientName) {
-            document.getElementById('query-group').value = '';
-            const container = document.getElementById('query-results');
-            if (!clientName) { container.innerHTML = ''; return; }
-            const targetNorm = normalizeSearchText(clientName);
-            const clientObj = clients.find(c => normalizeSearchText(c.name) === targetNorm) || resolveMatchingClient('', clientName);
-            const clientObs = obligations.filter(o => o.status !== 'Pagado' && obligationMatchesClient(o, clientObj || { name: clientName }));
-            const total = clientObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
-            const byCat = groupObligationsByCategory(clientObs);
-            const encName = encodeURIComponent(clientObj?.name || clientName);
-
-            let html = `
-                <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
-                    <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-3">
-                        <span class="font-bold text-slate-900 text-base">${escapeHtmlText(clientObj?.name || clientName)}</span>
-                        <button type="button" onclick="generateReceiptPng(decodeURIComponent('${encName}'), false)" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-medium transition">Previsualizar Recibo (PNG)</button>
-                    </div>
-                    <div class="space-y-3">
-            `;
-
-            if (clientObs.length === 0) {
-                html += `<p class="text-xs text-slate-500 italic">Sin obligaciones pendientes</p>`;
-            } else {
-                for (const [catName, catData] of Object.entries(byCat)) {
-                    html += `<div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
-                        <div class="flex justify-between items-center text-xs">
-                            <span class="font-semibold text-slate-800">${escapeHtmlText(catName)}</span>
-                            <span class="font-mono font-semibold text-slate-800">Bs. ${formatCurrency(catData.subtotal)}</span>
-                        </div>
-                        <div class="divide-y divide-slate-200">`;
-                    catData.items.forEach(o => {
-                        html += `
-                            <div class="py-2 flex justify-between items-start gap-3 text-xs">
-                                <div>
-                                    <div class="font-medium text-slate-900">${escapeHtmlText(o.taxType)}</div>
-                                    <div class="text-[11px] text-slate-500">${escapeHtmlText(o.period)} · Vence ${formatDate(o.dueDate)}</div>
-                                </div>
-                                <span class="font-mono font-semibold text-slate-900 shrink-0">Bs. ${escapeHtmlText(o.amountStr)}</span>
-                            </div>
-                        `;
-                    });
-                    html += `</div></div>`;
+                if (mode === 'group') {
+                    return String(obGroup).toLowerCase() === String(targetValue || '').toLowerCase();
                 }
-            }
-
-            html += `
-                    </div>
-                    <div class="flex justify-between items-center text-slate-900 font-bold text-sm pt-2 border-t border-slate-200">
-                        <span class="text-slate-700 font-semibold">Total pendiente</span>
-                        <span class="font-mono text-base text-slate-900">Bs. ${formatCurrency(total)}</span>
-                    </div>
-                </div>
-            `;
-            container.innerHTML = html;
-        }
-
-        function handleGroupQuery(groupName) {
-            document.getElementById('query-client').value = '';
-            const container = document.getElementById('query-results');
-            if (!groupName) { container.innerHTML = ''; return; }
-            const targetNorm = normalizeSearchText(groupName);
-            const groupObs = obligations.filter(o => o.status !== 'Pagado' && normalizeSearchText(o.group || resolveMatchingClient(o.rif, o.clientName)?.group || '') === targetNorm);
-            const total = groupObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
-            const encGroup = encodeURIComponent(groupName);
-
-            const byClient = new Map();
-            groupObs.forEach(o => {
-                const k = o.clientName || 'Empresa';
-                if (!byClient.has(k)) byClient.set(k, []);
-                byClient.get(k).push(o);
+                return String(obClient).toLowerCase() === String(targetValue || '').toLowerCase();
             });
 
-            let html = `
-                <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
-                    <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-3">
-                        <span class="font-bold text-slate-900 text-base">${escapeHtmlText(groupName)}</span>
-                        <button type="button" onclick="generateReceiptPng(decodeURIComponent('${encGroup}'), true)" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-medium transition">Previsualizar Recibo del Grupo (PNG)</button>
-                    </div>
-            `;
+            const companyMap = new Map();
 
-            if (byClient.size === 0) {
-                html += `<p class="text-xs text-slate-500 italic">No hay obligaciones pendientes en este grupo</p>`;
-            } else {
-                byClient.forEach((items, compName) => {
-                    const sub = items.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
-                    html += `<div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5 text-xs">
-                        <div class="flex justify-between font-semibold text-slate-900">
-                            <span>${escapeHtmlText(compName)}</span>
-                            <span class="font-mono">Bs. ${formatCurrency(sub)}</span>
+            filtered.forEach(ob => {
+                const companyName = String(ob.clientName || 'CONTRIBUYENTE SIN NOMBRE').trim();
+                const rif = getClientRifDisplay(ob);
+                const key = `${companyName.toUpperCase()}__${rif.toUpperCase()}`;
+
+                if (!companyMap.has(key)) {
+                    companyMap.set(key, {
+                        companyName,
+                        rif,
+                        items: [],
+                        seniat: 0,
+                        municipal: 0,
+                        parafiscales: 0,
+                        total: 0
+                    });
+                }
+
+                const entry = companyMap.get(key);
+                const amount = parseAmountToNumber(ob.amountStr ?? ob.amount);
+                const bucket = classifyRelationBucket(ob.category, ob.taxType);
+
+                entry.items.push({
+                    obligation: String(ob.taxType || ob.tax || 'Obligación Tributaria').trim(),
+                    category: String(ob.category || 'Impuestos Nacionales (SENIAT)').trim(),
+                    dueDate: formatDueDateShort(ob.dueDate),
+                    status: String(ob.status || 'Por pagar').trim(),
+                    amount,
+                    bucket
+                });
+
+                entry[bucket] += amount;
+                entry.total += amount;
+            });
+
+            const companies = Array.from(companyMap.values());
+            const totals = companies.reduce((acc, c) => {
+                acc.seniat += c.seniat;
+                acc.municipal += c.municipal;
+                acc.parafiscales += c.parafiscales;
+                acc.general += c.total;
+                if (c.total > 0) acc.companiesWithAmount += 1;
+                return acc;
+            }, {
+                seniat: 0,
+                municipal: 0,
+                parafiscales: 0,
+                general: 0,
+                companiesWithAmount: 0
+            });
+
+            return {
+                controlCode: controlCode || 'REL-2026-0001',
+                periodLabel: periodValue && periodValue !== 'ALL' ? periodValue : 'Todos los períodos',
+                headerTitleLabel: mode === 'group' ? 'Grupo:' : 'Cliente:',
+                headerTitleValue: targetValue || 'Sin seleccionar',
+                companiesWithAmountText: `${totals.companiesWithAmount}`,
+                companies,
+                totals
+            };
+        }
+
+        function renderObligationsRelationHtml(data) {
+            const companyBlocksHtml = data.companies.length > 0
+                ? data.companies.map(comp => {
+                    const companyHeading = comp.rif
+                        ? `${escapeHtmlText(comp.companyName)} (${escapeHtmlText(comp.rif)})`
+                        : escapeHtmlText(comp.companyName);
+
+                    const rowsHtml = comp.items.map(item => `
+                        <tr>
+                            <td class="text-slate-900 font-medium">${escapeHtmlText(item.obligation)}</td>
+                            <td class="text-center text-slate-700">${escapeHtmlText(item.category)}</td>
+                            <td class="text-center font-mono text-slate-700">${escapeHtmlText(item.dueDate)}</td>
+                            <td class="text-center text-slate-700">${escapeHtmlText(item.status)}</td>
+                            <td class="text-right font-mono font-semibold text-slate-900">${formatBsAmount(item.amount)}</td>
+                        </tr>
+                    `).join('');
+
+                    return `
+                        <div class="mb-5">
+                            <div class="text-[11.5px] font-bold text-slate-900 mb-1.5 flex items-center gap-1.5">
+                                <span class="text-slate-800">•</span>
+                                <span>Empresa: ${companyHeading}</span>
+                            </div>
+                            <table class="rel-table">
+                                <thead>
+                                    <tr>
+                                        <th class="text-left">OBLIGACIÓN</th>
+                                        <th class="text-center w-36">CATEGORÍA</th>
+                                        <th class="text-center w-24">VENCE</th>
+                                        <th class="text-center w-28">ESTATUS</th>
+                                        <th class="text-right w-28">MONTO Bs.</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${rowsHtml}
+                                    <tr class="rel-subrow">
+                                        <td colspan="4" class="text-right font-semibold">Subtotal SENIAT Bs.</td>
+                                        <td class="text-right font-mono font-semibold">${formatBsAmount(comp.seniat)}</td>
+                                    </tr>
+                                    <tr class="rel-subrow">
+                                        <td colspan="4" class="text-right font-semibold">Subtotal Impuesto Municipal Bs.</td>
+                                        <td class="text-right font-mono font-semibold">${formatBsAmount(comp.municipal)}</td>
+                                    </tr>
+                                    <tr class="rel-subrow">
+                                        <td colspan="4" class="text-right font-semibold">Subtotal Parafiscales Bs.</td>
+                                        <td class="text-right font-mono font-semibold">${formatBsAmount(comp.parafiscales)}</td>
+                                    </tr>
+                                    <tr class="rel-subrow-company">
+                                        <td colspan="4" class="text-left">Subtotal Empresa</td>
+                                        <td class="text-right font-mono">${formatBsAmount(comp.total)}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
                         </div>
-                        ${items.map(o => `<div class="flex justify-between text-slate-600 pt-1 border-t border-slate-200"><span>${escapeHtmlText(o.taxType)} (${escapeHtmlText(o.period || 'N/A')})</span><span class="font-mono">Bs. ${escapeHtmlText(o.amountStr || '0,00')}</span></div>`).join('')}
-                    </div>`;
+                    `;
+                }).join('')
+                : `
+                    <div class="border border-slate-200 rounded-xl p-8 text-center text-xs text-slate-500 my-4">
+                        No hay obligaciones registradas para la selección actual.
+                    </div>
+                `;
+
+            return `
+                <article class="rel-sheet">
+                    <div>
+                        <div class="rel-banner">
+                            <div class="text-lg sm:text-xl font-extrabold tracking-tight uppercase">
+                                LEGAL Y CONTABLE, S.C.
+                            </div>
+                            <div class="text-right leading-tight">
+                                <div class="text-sm sm:text-base font-extrabold tracking-wide uppercase">RELACIÓN DE</div>
+                                <div class="text-sm sm:text-base font-extrabold tracking-wide uppercase">OBLIGACIONES</div>
+                            </div>
+                        </div>
+
+                        <div class="px-6 pt-4 pb-2">
+                            <div class="rel-meta-grid mb-4">
+                                <div class="rel-meta-cell">
+                                    <span class="font-bold text-slate-900">Control:</span>
+                                    <span class="font-mono text-slate-800">${escapeHtmlText(data.controlCode)}</span>
+                                </div>
+                                <div class="rel-meta-cell">
+                                    <span class="font-bold text-slate-900">Periodo:</span>
+                                    <span class="text-slate-800 font-semibold">${escapeHtmlText(data.periodLabel)}</span>
+                                </div>
+                                <div class="rel-meta-cell">
+                                    <span class="font-bold text-slate-900">${escapeHtmlText(data.headerTitleLabel)}</span>
+                                    <span class="text-slate-900 font-semibold uppercase">${escapeHtmlText(data.headerTitleValue)}</span>
+                                </div>
+                                <div class="rel-meta-cell">
+                                    <span class="font-bold text-slate-900">Empresas con monto</span>
+                                    <span class="font-mono font-bold text-slate-900">${escapeHtmlText(data.companiesWithAmountText)}</span>
+                                </div>
+                            </div>
+
+                            ${companyBlocksHtml}
+
+                            <div class="mt-4 pt-1">
+                                <table class="rel-summary-box">
+                                    <tbody>
+                                        <tr>
+                                            <td class="rel-summary-label">TOTAL GRUPO SENIAT Bs.</td>
+                                            <td class="rel-summary-val">${formatBsAmount(data.totals.seniat)}</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="rel-summary-label">TOTAL GRUPO IMPUESTO MUNICIPAL Bs.</td>
+                                            <td class="rel-summary-val">${formatBsAmount(data.totals.municipal)}</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="rel-summary-label">TOTAL GRUPO PARAFISCALES Bs.</td>
+                                            <td class="rel-summary-val">${formatBsAmount(data.totals.parafiscales)}</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="rel-summary-label">EMPRESAS INCLUIDAS</td>
+                                            <td class="rel-summary-val">${data.companies.length} emp.</td>
+                                        </tr>
+                                        <tr class="rel-summary-total">
+                                            <td>TOTAL GENERAL GRUPO Bs.</td>
+                                            <td class="text-right font-mono">${formatBsAmount(data.totals.general)}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="rel-footer mt-6">
+                        HOJA 1 DE 1 · TAMAÑO CARTA
+                    </div>
+                </article>
+            `;
+        }
+
+        function getAvailableGroups() {
+            const set = new Set();
+            (Array.isArray(clients) ? clients : []).forEach(c => {
+                if (c.group && String(c.group).trim()) set.add(String(c.group).trim());
+            });
+            (Array.isArray(obligations) ? obligations : []).forEach(o => {
+                const g = getClientGroupName(o);
+                if (g) set.add(g);
+            });
+            return Array.from(set).sort((a, b) => a.localeCompare(b, 'es'));
+        }
+
+        function getAvailableClientNames() {
+            const set = new Set();
+            (Array.isArray(clients) ? clients : []).forEach(c => {
+                if (c.name && String(c.name).trim()) set.add(String(c.name).trim());
+            });
+            (Array.isArray(obligations) ? obligations : []).forEach(o => {
+                if (o.clientName && String(o.clientName).trim()) set.add(String(o.clientName).trim());
+            });
+            return Array.from(set).sort((a, b) => a.localeCompare(b, 'es'));
+        }
+
+        function populateRelationTargets(preferredTarget = '') {
+            const mode = document.getElementById('rel-mode')?.value || 'group';
+            const sel = document.getElementById('rel-target');
+            if (!sel) return;
+
+            const options = mode === 'group' ? getAvailableGroups() : getAvailableClientNames();
+            const current = preferredTarget || sel.value;
+
+            if (options.length === 0) {
+                sel.innerHTML = `<option value="">Sin registros</option>`;
+                return;
+            }
+
+            const chosen = options.includes(current) ? current : options[0];
+            sel.innerHTML = options.map(opt =>
+                `<option value="${escapeHtmlText(opt)}" ${opt === chosen ? 'selected' : ''}>${escapeHtmlText(opt)}</option>`
+            ).join('');
+        }
+
+        function populateRelationPeriods(preferredPeriod = '') {
+            const sel = document.getElementById('rel-period');
+            if (!sel) return;
+
+            const periodSet = new Set();
+            (Array.isArray(obligations) ? obligations : []).forEach(o => {
+                if (o.period && String(o.period).trim()) periodSet.add(String(o.period).trim());
+            });
+            if (typeof getAvailableYears === 'function' && typeof ORDERED_MONTHS !== 'undefined') {
+                getAvailableYears().slice().reverse().forEach(yr => {
+                    ORDERED_MONTHS.forEach(mo => periodSet.add(`${mo} ${yr}`));
                 });
             }
 
-            html += `
-                    <div class="flex justify-between items-center text-slate-900 font-bold text-sm pt-2 border-t border-slate-200">
-                        <span>Total del grupo</span>
-                        <span class="font-mono text-base">Bs. ${formatCurrency(total)}</span>
-                    </div>
-                </div>
-            `;
-            container.innerHTML = html;
+            const list = ['ALL', ...Array.from(periodSet)];
+            const chosen = preferredPeriod && list.includes(preferredPeriod)
+                ? preferredPeriod
+                : (periodSet.has('Noviembre 2026') ? 'Noviembre 2026' : 'ALL');
+
+            sel.innerHTML = list.map(p =>
+                `<option value="${escapeHtmlText(p)}" ${p === chosen ? 'selected' : ''}>${p === 'ALL' ? 'Todos los períodos' : escapeHtmlText(p)}</option>`
+            ).join('');
+        }
+
+        function ensureControlCode() {
+            const inp = document.getElementById('rel-control');
+            if (!inp) return 'REL-2026-0001';
+            if (!inp.value.trim()) {
+                const yr = new Date().getFullYear();
+                const seq = String(Math.floor(1000 + Math.random() * 9000));
+                inp.value = `REL-${yr}-${seq}`;
+            }
+            return inp.value.trim();
+        }
+
+        function handleRelationModeChange() {
+            populateRelationTargets();
+            renderRelationPreview();
+        }
+
+        function renderRelationPreview() {
+            const container = document.getElementById('relation-preview-container');
+            if (!container) return;
+
+            const mode = document.getElementById('rel-mode')?.value || 'group';
+            const targetValue = document.getElementById('rel-target')?.value || '';
+            const periodValue = document.getElementById('rel-period')?.value || 'ALL';
+            const statusValue = document.getElementById('rel-status')?.value || 'ALL';
+            const controlCode = ensureControlCode();
+
+            const data = buildRelationData({
+                mode,
+                targetValue,
+                periodValue,
+                statusValue,
+                controlCode
+            });
+
+            container.innerHTML = renderObligationsRelationHtml(data);
+
+            const hint = document.getElementById('rel-summary-hint');
+            if (hint) {
+                hint.textContent = `${data.companies.length} empresa(s) · Total General: Bs. ${formatBsAmount(data.totals.general)}`;
+            }
+        }
+
+        async function copyRelationSummaryText() {
+            const mode = document.getElementById('rel-mode')?.value || 'group';
+            const targetValue = document.getElementById('rel-target')?.value || '';
+            const periodValue = document.getElementById('rel-period')?.value || 'ALL';
+            const statusValue = document.getElementById('rel-status')?.value || 'ALL';
+            const controlCode = ensureControlCode();
+
+            const data = buildRelationData({
+                mode,
+                targetValue,
+                periodValue,
+                statusValue,
+                controlCode
+            });
+
+            const lines = [
+                `LEGAL Y CONTABLE, S.C. — RELACIÓN DE OBLIGACIONES`,
+                `Control: ${data.controlCode} | Período: ${data.periodLabel}`,
+                `${data.headerTitleLabel} ${data.headerTitleValue}`,
+                ``
+            ];
+
+            data.companies.forEach(c => {
+                lines.push(`• Empresa: ${c.companyName}${c.rif ? ` (${c.rif})` : ''}`);
+                c.items.forEach(it => {
+                    lines.push(`  - ${it.obligation} (${it.category} · Vence ${it.dueDate} · ${it.status}): Bs. ${formatBsAmount(it.amount)}`);
+                });
+                lines.push(`  Subtotal Empresa: Bs. ${formatBsAmount(c.total)}`);
+                lines.push(``);
+            });
+
+            lines.push(`TOTAL GRUPO SENIAT: Bs. ${formatBsAmount(data.totals.seniat)}`);
+            lines.push(`TOTAL GRUPO MUNICIPAL: Bs. ${formatBsAmount(data.totals.municipal)}`);
+            lines.push(`TOTAL GRUPO PARAFISCALES: Bs. ${formatBsAmount(data.totals.parafiscales)}`);
+            lines.push(`TOTAL GENERAL: Bs. ${formatBsAmount(data.totals.general)}`);
+
+            try {
+                await navigator.clipboard.writeText(lines.join('\n'));
+                const hint = document.getElementById('rel-summary-hint');
+                if (hint) hint.textContent = 'Resumen copiado al portapapeles.';
+            } catch (e) {
+                console.error(e);
+            }
         }
 
         renderShell({
             pageId: 'recibos',
-            title: 'Recibos y Consultas',
-            subtitle: 'Consulta por grupo o empresa y descarga de recibos PNG tamaño carta'
+            title: 'Relación de Obligaciones',
+            subtitle: 'Emisión de relación por empresa o grupo con subtotales y resumen general'
         });
-        onDataUpdated(syncReceiptSelectors);
-        syncReceiptSelectors();
-        loadFromFirebase();
+
+        ensureControlCode();
+        populateRelationPeriods();
+        populateRelationTargets();
+        renderRelationPreview();
+
+        if (typeof onDataUpdated === 'function') {
+            onDataUpdated(() => {
+                populateRelationTargets();
+                renderRelationPreview();
+            });
+        }
+        if (typeof loadFromFirebase === 'function') {
+            loadFromFirebase().then(() => {
+                populateRelationTargets();
+                renderRelationPreview();
+            });
+        }
     </script>
 </body>
 </html>
