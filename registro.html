@@ -197,20 +197,25 @@
         }
 
         function normalizeAmountValue(rawAmount) {
-            const s = String(rawAmount || '').replace(/[^\d.,]/g, '').trim();
-            if (!s) return '';
-            // Si tiene coma y punto: ej. 249,702.89 (miles con coma, decimal con punto) o 1.681,50 (miles con punto, decimal con coma)
-            if (s.includes(',') && s.includes('.')) {
-                const lastComma = s.lastIndexOf(',');
-                const lastDot = s.lastIndexOf('.');
-                if (lastDot > lastComma) {
-                    const noCommas = s.replace(/,/g, '');
-                    const [intPart, decPart] = noCommas.split('.');
-                    const fmtInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-                    return cleanAndFormatAmountInput(`${fmtInt},${decPart || '00'}`);
-                }
+            const cleaned = String(rawAmount || '').replace(/[^\d.,]/g, '').trim();
+            if (!cleaned) return '';
+
+            // Si termina en punto o coma seguido de 2 dígitos, se asumen decimales y se devuelven con coma
+            const decMatch = cleaned.match(/^(.*?)[.,](\d{2})$/);
+            if (decMatch) {
+                const rawIntDigits = decMatch[1].replace(/\D/g, '');
+                const decDigits = decMatch[2];
+                const intClean = rawIntDigits.replace(/^0+(?=\d)/, '') || '0';
+                const formattedInt = intClean.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+                return `${formattedInt},${decDigits}`;
             }
-            return cleanAndFormatAmountInput(s);
+
+            // Si no tiene separador de 2 decimales, se agrupa de 3 en 3 con punto y se agrega ,00
+            const onlyDigits = cleaned.replace(/\D/g, '');
+            if (!onlyDigits) return '';
+            const intClean = onlyDigits.replace(/^0+(?=\d)/, '') || '0';
+            const formattedInt = intClean.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            return `${formattedInt},00`;
         }
 
         function parseDateToIso(dateStr) {
@@ -254,7 +259,6 @@
                 }
             }
 
-            // En planillas SENIAT (DESDE 01/10/2026 HASTA 31/10/2026), toma el mes del rango DESDE/HASTA
             const desdeHastaMatch = String(text || '').match(/DESDE[\s\S]{0,30}?(\d{2})\s*\/\s*(\d{2})\s*\/\s*(202[4-9]|2030)/i);
             if (desdeHastaMatch && MONTH_NAMES_ES[desdeHastaMatch[2]]) {
                 return `${MONTH_NAMES_ES[desdeHastaMatch[2]]} ${desdeHastaMatch[3]}`;
@@ -279,7 +283,6 @@
 
         function extractDueDateFromPdfText(text) {
             const s = String(text || '');
-            // 1. VENCIMIENTO seguido o precedido de fecha dd/mm/aaaa o dd/mm/aa
             const afterVenc = s.match(/VENCIMIENTO[\s\S]{0,120}?(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})/i);
             if (afterVenc) {
                 return parseDateToIso(afterVenc[1]);
