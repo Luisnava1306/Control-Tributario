@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Legal & Contable. - Alertas y Vencimientos</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col p-4 antialiased">
+    <div class="w-full max-w-6xl mx-auto bg-white min-h-[88vh] rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col md:flex-row">
+        <aside id="sidebar-nav" class="hidden w-full md:w-64 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 flex flex-col justify-between shrink-0"></aside>
+
+        <div class="flex-1 min-w-0 flex flex-col">
+            <header id="top-header" class="bg-slate-50/80 border-b border-slate-200 px-6 py-3.5 flex flex-wrap justify-between items-center gap-3"></header>
+
+            <main class="p-6 flex-1 min-w-0 bg-white">
+                <div class="w-full max-w-4xl mx-auto bg-slate-50/80 p-5 sm:p-6 rounded-2xl border border-slate-200 space-y-5 overflow-hidden">
+                    <div class="border-b border-slate-200 pb-3.5 flex flex-wrap justify-between items-center gap-3">
+                        <div class="min-w-0">
+                            <h3 class="text-base font-bold text-slate-900">Vencimientos y alertas</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Recordatorios activos Lun/Mié/Vie · Prioridad 1: por declarar · Prioridad 2: vencidas o por vencer</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
+                                <span id="alerts-total-count-badge" class="bg-white text-slate-900 border border-slate-300 px-2.5 py-1 rounded-full font-semibold">Total: 0 alerta(s)</span>
+                                <span id="alerts-p1-count-badge" class="bg-amber-50 text-amber-800 border border-amber-300 px-2.5 py-1 rounded-full">Por declarar: 0</span>
+                                <span id="alerts-p2-count-badge" class="bg-white text-slate-700 border border-slate-300 px-2.5 py-1 rounded-full">Vencidas/Por vencer: 0</span>
+                            </div>
+                            <button type="button" id="btn-toggle-all-priority-blocks" onclick="toggleAllPriorityBlocks()" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3 py-1 rounded-xl text-[11px] font-medium transition">
+                                Colapsar todo
+                            </button>
+                        </div>
+                    </div>
+                    <div id="calendar-reminders-results" class="space-y-2 min-w-0"></div>
+                    <div id="pending-company-dropdowns" class="space-y-2 min-w-0"></div>
+                    <div id="grouped-mail-dispatch-bar" class="space-y-2 min-w-0"></div>
+                    <div id="alerts-results" class="space-y-3 min-w-0"></div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="js/core.js"></script>
+    <script src="js/nav.js"></script>
+    <script>
+        let calendarRemindersCache = new Map();
+        let priorityBlocksCollapsed = { p1: false, p2: false };
+
+        function togglePriorityBlock(blockKey) {
+            if (blockKey !== 'p1' && blockKey !== 'p2') return;
+            priorityBlocksCollapsed[blockKey] = !priorityBlocksCollapsed[blockKey];
+            renderAlertsPage();
+        }
+
+        function toggleAllPriorityBlocks() {
+            const anyExpanded = !priorityBlocksCollapsed.p1 || !priorityBlocksCollapsed.p2;
+            priorityBlocksCollapsed.p1 = anyExpanded;
+            priorityBlocksCollapsed.p2 = anyExpanded;
+            renderAlertsPage();
+        }
+
+        function syncPriorityToggleAllLabel() {
+            const btn = document.getElementById('btn-toggle-all-priority-blocks');
+            if (!btn) return;
+            const bothCollapsed = priorityBlocksCollapsed.p1 && priorityBlocksCollapsed.p2;
+            btn.textContent = bothCollapsed ? 'Expandir todo' : 'Colapsar todo';
+        }
+
+        function getAlertPriorityRank(alertType) {
+            const t = String(alertType || '').toLowerCase();
+            if (t.includes('vencido')) return 1;
+            if (t.includes('2 días') || t.includes('por vencer')) return 2;
+            return 3;
+        }
+
+        function getCalendarReminders(todayDate) {
+            const reminders = [];
+            if (!isReminderAllowedToday(todayDate)) return reminders;
+            if (todayDate.getFullYear() !== 2026) return reminders;
+
+            const windowLimit = new Date(todayDate);
+            windowLimit.setDate(todayDate.getDate() + REMINDER_DAYS_AHEAD);
+
+            const isAlreadyRegistered = (client, taxName, periodLabel, dueDateStr, calendarKey) => {
+                const clientRifClean = (client.rif || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+                const clientNameNorm = normalizeSearchText(client.name);
+                return obligations.some(o => {
+                    if (o.calendarKey && o.calendarKey === calendarKey) return true;
+                    const sameClient =
+                        (o.clientId && String(o.clientId) === String(client.id)) ||
+                        (clientRifClean && (o.rif || '').toLowerCase().replace(/[^a-z0-9]/g, '') === clientRifClean) ||
+                        (clientNameNorm && normalizeSearchText(o.clientName) === clientNameNorm);
+                    return sameClient && o.taxType === taxName && o.period === periodLabel && o.dueDate === dueDateStr;
+                });
+            };
+
+            clients.forEach(client => {
+                const terminal = getRifTerminalDigit(client.rif);
+                if (terminal === null) return;
+                const isSpe = normalizeTaxpayerType(client.taxpayerType) === TAXPAYER_SPE;
+
+                if (isSpe && taxCalendars.SPE?.months) {
+                    ["11", "12"].forEach(monthNum => {
+                        const monthData = taxCalendars.SPE.months[monthNum];
+                        if (!monthData) return;
+                        const periodLabel = `${MONTH_NAMES_ES[monthNum]} 2026`;
+                        [
+                            { key: 'q1', label: '1ra Quincena (01 al 15)' },
+                            { key: 'q2', label: '2da Quincena (16 al cierre)' }
+                        ].forEach(tramo => {
+                            const dueDateStr = monthData[tramo.key]?.[terminal];
+                            if (!dueDateStr || !isWithin2026(dueDateStr)) return;
+                            const dueObj = new Date(dueDateStr + 'T00:00:00');
+                            if (isNaN(dueObj.getTime()) || dueObj > windowLimit) return;
+                            (taxCalendars.SPE.taxes || []).forEach(taxName => {
+                                const calendarKey = `SPE-2026-${monthNum}-${tramo.key}-${client.id}-${taxName}`;
+                                if (!isAlreadyRegistered(client, taxName, periodLabel, dueDateStr, calendarKey)) {
+                                    reminders.push({
+                                        calendarKey,
+                                        internalOnly: true,
+                                        tramoLabel: tramo.label,
+                                        terminal,
+                                        clientId: client.id,
+                                        rif: client.rif,
+                                        clientName: client.name,
+                                        group: client.group || '',
+                                        category: 'Impuestos Nacionales (SENIAT)',
+                                        taxType: taxName,
+                                        period: periodLabel,
+                                        dueDate: dueDateStr,
+                                        isOverdue: dueObj < todayDate
+                                    });
+                                }
+                            });
+                        });
+                    });
+                }
+
+                if (taxCalendars.DPP?.months) {
+                    ["11", "12"].forEach(monthNum => {
+                        const dppDueStr = taxCalendars.DPP.months[monthNum]?.[terminal];
+                        if (!dppDueStr || !isWithin2026(dppDueStr)) return;
+                        const dppDueObj = new Date(dppDueStr + 'T00:00:00');
+                        if (isNaN(dppDueObj.getTime()) || dppDueObj > windowLimit) return;
+                        const periodLabel = `${MONTH_NAMES_ES[monthNum]} 2026`;
+                        const dppTax = taxCalendars.DPP.tax || 'Contribución a las Pensiones';
+                        const calendarKey = `DPP-2026-${monthNum}-${client.id}-${dppTax}`;
+                        if (!isAlreadyRegistered(client, dppTax, periodLabel, dppDueStr, calendarKey)) {
+                            reminders.push({
+                                calendarKey,
+                                internalOnly: true,
+                                tramoLabel: 'Declaración Mensual',
+                                terminal,
+                                clientId: client.id,
+                                rif: client.rif,
+                                clientName: client.name,
+                                group: client.group || '',
+                                category: 'Impuestos Nacionales (SENIAT)',
+                                taxType: dppTax,
+                                period: periodLabel,
+                                dueDate: dppDueStr,
+                                isOverdue: dppDueObj < todayDate
+                            });
+                        }
+                    });
+                }
+
+                if (isSpe && taxCalendars.RISLR?.months) {
+                    ["11", "12"].forEach(monthNum => {
+                        const rislrDueStr = taxCalendars.RISLR.months[monthNum]?.[terminal];
+                        if (!rislrDueStr || !isWithin2026(rislrDueStr)) return;
+                        const rislrDueObj = new Date(rislrDueStr + 'T00:00:00');
+                        if (isNaN(rislrDueObj.getTime()) || rislrDueObj > windowLimit) return;
+                        const periodLabel = `${MONTH_NAMES_ES[monthNum]} 2026`;
+                        const rislrTax = taxCalendars.RISLR.tax || 'RISLR - Retenciones de ISLR';
+                        const calendarKey = `RISLR-SPE-2026-${monthNum}-${client.id}-${rislrTax}`;
+                        if (!isAlreadyRegistered(client, rislrTax, periodLabel, rislrDueStr, calendarKey)) {
+                            reminders.push({
+                                calendarKey,
+                                internalOnly: true,
+                                tramoLabel: 'Declaración y Enteramiento',
+                                terminal,
+                                clientId: client.id,
+                                rif: client.rif,
+                                clientName: client.name,
+                                group: client.group || '',
+                                category: 'Impuestos Nacionales (SENIAT)',
+                                taxType: rislrTax,
+                                period: periodLabel,
+                                dueDate: rislrDueStr,
+                                isOverdue: rislrDueObj < todayDate
+                            });
+                        }
+                    });
+                }
+            });
+
+            return reminders.sort((a, b) => {
+                if (a.isOverdue !== b.isOverdue) return a.isOverdue ? -1 : 1;
+                return a.dueDate.localeCompare(b.dueDate);
+            });
+        }
+
+        function registerSelectedCalendarReminder(selectId) {
+            const key = document.getElementById(selectId)?.value;
+            if (!key) return;
+            const rem = calendarRemindersCache.get(key);
+            if (!rem) return;
+            localStorage.setItem('lc_prefill_obligation', JSON.stringify({
+                calendarKey: rem.calendarKey || '',
+                rif: rem.rif || '',
+                clientName: rem.clientName || '',
+                category: rem.category || 'Impuestos Nacionales (SENIAT)',
+                taxType: rem.taxType || '',
+                period: rem.period || 'Diciembre 2026',
+                dueDate: rem.dueDate || '',
+                status: 'Por pagar'
+            }));
+            window.location.href = 'registro.html';
+        }
+
+        async function paySelectedAlertObligation(selectId) {
+            const id = document.getElementById(selectId)?.value;
+            if (!id) return;
+            obligations = obligations.map(o => String(o.id) === String(id) ? { ...o, status: 'Pagado' } : o);
+            await saveData();
+        }
+
+        function sendEmailForObligationById(id) {
+            const ob = obligations.find(o => String(o.id) === String(id));
+            if (!ob) return;
+            const matchedClient = resolveMatchingClient(ob.rif, ob.clientName);
+            openMailtoLink(
+                matchedClient?.email || ob.clientEmail || '',
+                `Control Tributario - ${ob.clientName || 'Cliente'} - ${ob.taxType || 'Obligación'}`,
+                `Estimado(a) ${ob.clientName || 'Cliente'},\n\nLe compartimos el detalle de la obligación:\n- Tributo: ${ob.taxType}\n- Periodo: ${ob.period || 'N/A'}\n- Vencimiento: ${formatDate(ob.dueDate)}\n- Monto: Bs. ${ob.amountStr || '0,00'}\n- Estado: ${ob.status || 'Por pagar'}\n\nSaludos,\nLegal & Contable.`
+            );
+        }
+
+        function buildConsolidatedDispatchPayload(items) {
+            const groupsBucket = new Map();
+            const soloBucket = new Map();
+
+            items.forEach(item => {
+                const clientObj = resolveMatchingClient(item.rif, item.clientName);
+                const groupName = (item.group || clientObj?.group || '').trim();
+                const email = item.internalOnly ? '' : (item.clientEmail || clientObj?.email || '').trim();
+
+                if (groupName) {
+                    const gKey = normalizeSearchText(groupName);
+                    if (!groupsBucket.has(gKey)) groupsBucket.set(gKey, { isGroup: true, label: groupName, emails: new Set(), items: [] });
+                    const entry = groupsBucket.get(gKey);
+                    if (email) entry.emails.add(email);
+                    entry.items.push(item);
+                } else {
+                    const sKey = item.clientName || 'Cliente sin nombre';
+                    if (!soloBucket.has(sKey)) soloBucket.set(sKey, { isGroup: false, label: sKey, emails: new Set(), items: [] });
+                    const entry = soloBucket.get(sKey);
+                    if (email) entry.emails.add(email);
+                    entry.items.push(item);
+                }
+            });
+
+            const dispatches = [];
+            groupsBucket.forEach(entry => {
+                const totalAmount = entry.items.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
+                const lines = entry.items.map(o => `- ${o.clientName}: ${o.taxType} | Periodo: ${o.period || 'N/A'} | Vence: ${formatDate(o.dueDate)}${o.amountStr ? ` | Bs. ${o.amountStr}` : ''}`);
+                dispatches.push({
+                    isGroup: true,
+                    label: entry.label,
+                    companyCount: new Set(entry.items.map(i => i.clientName)).size,
+                    itemCount: entry.items.length,
+                    to: Array.from(entry.emails).join(','),
+                    subject: `Control Tributario - Grupo ${entry.label} (${entry.items.length} registro(s))`,
+                    body: `Grupo Corporativo: ${entry.label}\n\n${lines.join('\n')}\n\n${totalAmount > 0 ? `Total acumulado del grupo: Bs. ${formatCurrency(totalAmount)}\n\n` : '\n'}Saludos,\nLegal & Contable.`
+                });
+            });
+
+            soloBucket.forEach(entry => {
+                const totalAmount = entry.items.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
+                const lines = entry.items.map(o => `- ${o.taxType} | Periodo: ${o.period || 'N/A'} | Vence: ${formatDate(o.dueDate)}${o.amountStr ? ` | Bs. ${o.amountStr}` : ''}`);
+                dispatches.push({
+                    isGroup: false,
+                    label: entry.label,
+                    companyCount: 1,
+                    itemCount: entry.items.length,
+                    to: Array.from(entry.emails).join(','),
+                    subject: `Control Tributario - ${entry.label} (${entry.items.length} registro(s))`,
+                    body: `Cliente: ${entry.label}\n\n${lines.join('\n')}\n\n${totalAmount > 0 ? `Total pendiente: Bs. ${formatCurrency(totalAmount)}\n\n` : '\n'}Saludos,\nLegal & Contable.`
+                });
+            });
+
+            return dispatches;
+        }
+
+        function triggerConsolidatedMailto(encodedDispatch) {
+            try {
+                const d = JSON.parse(decodeURIComponent(encodedDispatch));
+                openMailtoLink(d.to || '', d.subject || '', d.body || '');
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        function renderPendingCompanyDropdowns(alertList) {
+            const container = document.getElementById('pending-company-dropdowns');
+            if (!container) return;
+            const isCollapsed = Boolean(priorityBlocksCollapsed.p2);
+            const toggleBtnHtml = `<button type="button" onclick="togglePriorityBlock('p2')" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-2.5 py-0.5 rounded-lg text-[10px] font-medium transition shrink-0">${isCollapsed ? 'Expandir' : 'Colapsar'}</button>`;
+
+            const byCompany = new Map();
+            alertList.forEach(ob => {
+                const comp = (ob.clientName || 'Empresa sin nombre').trim();
+                if (!byCompany.has(comp)) byCompany.set(comp, []);
+                byCompany.get(comp).push(ob);
+            });
+
+            const sortedCompanies = Array.from(byCompany.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+
+            if (sortedCompanies.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2">
+                        <div class="flex flex-wrap justify-between items-center gap-2 text-xs">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-700">Prioridad 2 · Obligaciones registradas vencidas o por vencer</span>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <span class="text-[11px] font-mono text-slate-500">0 empresa(s) · 0 alerta(s)</span>
+                                ${toggleBtnHtml}
+                            </div>
+                        </div>
+                        ${isCollapsed ? '' : `<p class="text-[11px] text-slate-500 px-1">Sin obligaciones vencidas ni por vencer en este momento.</p>`}
+                    </div>
+                `;
+                return;
+            }
+
+            const rowsHtml = sortedCompanies.map(([compName, items], idx) => {
+                const selectId = `alert-company-select-${idx}`;
+                const subtotal = items.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
+                const optionsHtml = items.map(o => `<option value="${o.id}">${escapeHtmlText(`${o.taxType} — Bs. ${o.amountStr || '0,00'}${o.dueDate ? ` · Vence ${formatDate(o.dueDate)}` : ''} [${o.alertType}]`)}</option>`).join('');
+                return `
+                    <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs min-w-0">
+                        <div class="min-w-0 sm:w-52 shrink-0 flex items-center justify-between sm:justify-start gap-2">
+                            <span class="font-semibold text-slate-900 truncate">${escapeHtmlText(compName)}</span>
+                            <span class="text-[10px] bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-full font-mono shrink-0">${items.length}</span>
+                        </div>
+                        <div class="flex-1 flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0">
+                            <select id="${selectId}" class="flex-1 min-w-0 bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition">${optionsHtml}</select>
+                            <span class="font-mono text-xs font-semibold text-slate-700 hidden md:inline shrink-0">Total: Bs. ${formatCurrency(subtotal)}</span>
+                            <button type="button" onclick="paySelectedAlertObligation('${selectId}')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 px-3 py-1.5 rounded-xl text-xs font-semibold transition shrink-0">Pagar</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            container.innerHTML = `
+                <div class="bg-slate-100/70 border border-slate-200 rounded-2xl p-3.5 space-y-2 min-w-0">
+                    <div class="flex flex-wrap justify-between items-center gap-2 px-1">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-700">Prioridad 2 · Obligaciones registradas vencidas o por vencer</span>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="text-[11px] font-mono text-slate-500">${sortedCompanies.length} empresa(s) · ${alertList.length} alerta(s)</span>
+                            ${toggleBtnHtml}
+                        </div>
+                    </div>
+                    ${isCollapsed ? '' : `<div class="space-y-1.5">${rowsHtml}</div>`}
+                </div>
+            `;
+        }
+
+        function renderAlertsPage() {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const limitDate = new Date(today);
+            limitDate.setDate(today.getDate() + 2);
+            const isReminderDay = isReminderAllowedToday(today);
+
+            const calendarReminders = getCalendarReminders(today);
+            const alertItems = [];
+
+            obligations.forEach(o => {
+                if (o.status === 'Pagado') return;
+                const matchedClient = resolveMatchingClient(o.rif, o.clientName);
+                const groupVal = o.group || matchedClient?.group || '';
+                const emailVal = matchedClient?.email || '';
+
+                if (isRpvhTax(o.taxType)) {
+                    const rpvhDue = getRpvhEffectiveDueDate(o, today);
+                    const threshold = new Date(rpvhDue);
+                    threshold.setDate(rpvhDue.getDate() - RPVH_ALERT_DAYS_BEFORE_DUE);
+                    if (today >= threshold) {
+                        alertItems.push({
+                            ...o,
+                            dueDate: o.dueDate || toIsoDateLocal(rpvhDue),
+                            alertType: rpvhDue < today ? 'RPVH Vencido (5 días hábiles)' : 'RPVH a 2 días de vencer (5 días hábiles)',
+                            group: groupVal,
+                            clientEmail: emailVal
+                        });
+                    }
+                    return;
+                }
+
+                if (o.dueDate && isWithin2026(String(o.dueDate))) {
+                    const due = new Date(o.dueDate + 'T00:00:00');
+                    if (due < today) alertItems.push({ ...o, alertType: 'Vencido', group: groupVal, clientEmail: emailVal });
+                    else if (due <= limitDate) alertItems.push({ ...o, alertType: 'Por Vencer', group: groupVal, clientEmail: emailVal });
+                }
+            });
+
+            alertItems.sort((a, b) => getAlertPriorityRank(a.alertType) - getAlertPriorityRank(b.alertType));
+            renderPendingCompanyDropdowns(alertItems);
+            syncPriorityToggleAllLabel();
+
+            const totalAlertCount = alertItems.length + calendarReminders.length;
+            document.getElementById('alerts-total-count-badge').textContent = `Total: ${totalAlertCount} alerta(s)`;
+            document.getElementById('alerts-p1-count-badge').textContent = `Por declarar: ${calendarReminders.length}`;
+            document.getElementById('alerts-p2-count-badge').textContent = `Vencidas/Por vencer: ${alertItems.length}`;
+
+            const dispatchBarEl = document.getElementById('grouped-mail-dispatch-bar');
+            const dispatches = buildConsolidatedDispatchPayload(alertItems);
+            dispatchBarEl.innerHTML = dispatches.length === 0 ? '' : `
+                <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Envío por email de obligaciones registradas (1 correo por grupo)</div>
+                    <div class="flex flex-wrap gap-2">${dispatches.map(d => {
+                        const enc = encodeURIComponent(JSON.stringify(d));
+                        const lbl = d.isGroup ? `Grupo: ${d.label} (${d.companyCount} emp. · ${d.itemCount})` : `${d.label} (${d.itemCount})`;
+                        return `<button type="button" onclick="triggerConsolidatedMailto('${enc}')" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-xl text-xs font-medium transition">✉️ Enviar Email ${escapeHtmlText(lbl)}</button>`;
+                    }).join('')}</div>
+                </div>
+            `;
+
+            calendarRemindersCache = new Map();
+            const isP1Collapsed = Boolean(priorityBlocksCollapsed.p1);
+            const p1ToggleBtnHtml = `<button type="button" onclick="togglePriorityBlock('p1')" class="bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-0.5 rounded-lg text-[10px] font-medium transition shrink-0">${isP1Collapsed ? 'Expandir' : 'Colapsar'}</button>`;
+
+            const calRemindersEl = document.getElementById('calendar-reminders-results');
+            if (calendarReminders.length === 0) {
+                const msg = isReminderDay
+                    ? 'Sin obligaciones pendientes por declarar en este momento.'
+                    : 'Los recordatorios automáticos solo se muestran los lunes, miércoles y viernes.';
+                calRemindersEl.innerHTML = `
+                    <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-3.5 space-y-2 min-w-0">
+                        <div class="flex flex-wrap justify-between items-center gap-2 px-1">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-800">Prioridad 1 · Pendientes por declarar (Lun / Mié / Vie)</span>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <span class="text-[11px] font-mono text-amber-700">0 empresa(s) · 0 por declarar</span>
+                                ${p1ToggleBtnHtml}
+                            </div>
+                        </div>
+                        ${isP1Collapsed ? '' : `<p class="text-[11px] text-amber-800/80 px-1">${msg}</p>`}
+                    </div>
+                `;
+            } else {
+                const byComp = new Map();
+                calendarReminders.forEach(rem => {
+                    const k = (rem.clientName || 'Empresa sin nombre').trim();
+                    if (!byComp.has(k)) byComp.set(k, []);
+                    byComp.get(k).push(rem);
+                });
+                const sortedComp = Array.from(byComp.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+                const rowsHtml = sortedComp.map(([compName, items], idx) => {
+                    const selectId = `cal-reminder-select-${idx}`;
+                    const optionsHtml = items.map((rem, iIdx) => {
+                        const remKey = `${idx}-${iIdx}-${rem.calendarKey || rem.taxType}`;
+                        calendarRemindersCache.set(remKey, rem);
+                        return `<option value="${escapeHtmlText(remKey)}">${escapeHtmlText(`${rem.taxType} — ${rem.tramoLabel} — Vence ${formatDate(rem.dueDate)}${rem.isOverdue ? ' · VENCIDA' : ''}`)}</option>`;
+                    }).join('');
+                    return `
+                        <div class="bg-white border border-amber-200 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs min-w-0">
+                            <div class="min-w-0 sm:w-52 shrink-0 flex items-center justify-between sm:justify-start gap-2">
+                                <span class="font-semibold text-slate-900 truncate">${escapeHtmlText(compName)}</span>
+                                <span class="text-[10px] bg-amber-50 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full font-mono shrink-0">${items.length}</span>
+                            </div>
+                            <div class="flex-1 flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0">
+                                <select id="${selectId}" class="flex-1 min-w-0 bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition">${optionsHtml}</select>
+                                <button type="button" onclick="registerSelectedCalendarReminder('${selectId}')" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-xl text-xs font-medium transition shrink-0">Registrar</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                calRemindersEl.innerHTML = `
+                    <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-3.5 space-y-2 min-w-0">
+                        <div class="flex flex-wrap justify-between items-center gap-2 px-1">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-800">Prioridad 1 · Pendientes por declarar (Lun / Mié / Vie)</span>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <span class="text-[11px] font-mono text-amber-700">${sortedComp.length} empresa(s) · ${calendarReminders.length} por declarar</span>
+                                ${p1ToggleBtnHtml}
+                            </div>
+                        </div>
+                        ${isP1Collapsed ? '' : `<div class="space-y-1.5">${rowsHtml}</div>`}
+                    </div>
+                `;
+            }
+
+            const alertsResultsEl = document.getElementById('alerts-results');
+            alertsResultsEl.innerHTML = alertItems.length === 0 ? '' : `
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-500 pt-1">Detalle ordenado por prioridad (${alertItems.length})</div>
+                ${alertItems.map(item => `
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 flex flex-wrap justify-between items-start gap-4 text-sm min-w-0">
+                        <div class="space-y-1 min-w-0">
+                            <div class="font-semibold text-slate-900 break-words">${escapeHtmlText(item.clientName)} · <span class="text-xs font-medium text-amber-700">${escapeHtmlText(item.alertType)}</span>${item.group ? ` · <span class="text-xs text-blue-700">${escapeHtmlText(item.group)}</span>` : ''}</div>
+                            <div class="text-slate-700 text-xs">${escapeHtmlText(item.taxType)}</div>
+                            <div class="text-[11px] text-slate-500">${escapeHtmlText(item.period)} · Vence ${formatDate(item.dueDate)} · ${escapeHtmlText(item.status)}${item.clientEmail ? ` · ${escapeHtmlText(item.clientEmail)}` : ''}</div>
+                        </div>
+                        <div class="text-right shrink-0 space-y-2">
+                            <span class="font-mono text-slate-900 font-semibold text-sm block">Bs. ${escapeHtmlText(item.amountStr)}</span>
+                            <div class="flex items-center justify-end gap-1.5">
+                                <button type="button" onclick="sendEmailForObligationById(${item.id})" class="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">✉️ Email</button>
+                                <a href="registro.html?edit=${encodeURIComponent(item.id)}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">Editar</a>
+                            </div>
+                        </div>
+                    </div>
+                `).join('')}
+            `;
+        }
+
+        renderShell({
+            pageId: 'alertas',
+            title: 'Alertas y Vencimientos',
+            subtitle: 'Recordatorios Lun/Mié/Vie · Prioridad 1 y Prioridad 2 con envío de email'
+        });
+        onDataUpdated(renderAlertsPage);
+        renderAlertsPage();
+        loadFromFirebase();
+    </script>
+</body>
+</html>

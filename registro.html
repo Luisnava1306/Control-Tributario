@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Legal & Contable. - Registrar Obligación</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col p-4 antialiased">
+    <div class="w-full max-w-6xl mx-auto bg-white min-h-[88vh] rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col md:flex-row">
+        <aside id="sidebar-nav" class="hidden w-full md:w-64 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 flex flex-col justify-between shrink-0"></aside>
+
+        <div class="flex-1 min-w-0 flex flex-col">
+            <header id="top-header" class="bg-slate-50/80 border-b border-slate-200 px-6 py-3.5 flex flex-wrap justify-between items-center gap-3"></header>
+
+            <main class="p-6 flex-1 min-w-0 bg-white">
+                <div class="max-w-xl mx-auto bg-slate-50/80 p-5 rounded-2xl border border-slate-200">
+                    <div class="flex items-center justify-between gap-2 mb-4 border-b border-slate-200 pb-2.5">
+                        <h3 id="obligation-form-title" class="text-sm font-semibold text-slate-900">Registrar Obligación</h3>
+                        <span id="keep-client-counter" class="hidden text-[10px] font-mono bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-full">0 cargados</span>
+                    </div>
+                    <form onsubmit="saveObligation(event)" class="space-y-3 text-sm">
+                        <input type="hidden" id="obligation-edit-id" />
+                        <input type="hidden" id="ob-calendar-key" />
+                        <div>
+                            <label class="text-xs font-medium text-slate-700 mb-1 block">RIF del cliente (Busca y autocompleta)</label>
+                            <input type="text" id="ob-rif" oninput="autofillByRif(this.value)" placeholder="Ej: J-12345678-9" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:outline-none transition" />
+                        </div>
+                        <div class="relative">
+                            <label class="text-xs font-medium text-slate-700 mb-1 block">Razón social o palabra clave *</label>
+                            <input type="text" id="ob-client" required oninput="autofillByName(this.value)" onchange="updateTaxOptions()" onfocus="autofillByName(this.value)" placeholder="Ej: el rincon o c&g" autocomplete="off" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:outline-none transition" />
+                            <div id="client-suggestions" class="hidden mt-1.5 bg-white border border-slate-300 rounded-xl overflow-hidden divide-y divide-slate-100 max-h-44 overflow-y-auto shadow-lg"></div>
+                            <div id="ob-taxpayer-badge" class="mt-1.5 text-[11px] text-slate-500">Tipo de contribuyente: <span class="text-slate-800 font-medium">SPNE - Sujeto Pasivo No Especial</span></div>
+                        </div>
+
+                        <label class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2 cursor-pointer select-none">
+                            <span class="text-xs text-slate-700 font-medium">Mantener cliente para cargar otro impuesto</span>
+                            <input type="checkbox" id="ob-keep-client" onchange="handleKeepClientToggle()" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-4 h-4" />
+                        </label>
+
+                        <div>
+                            <label class="text-xs font-medium text-slate-700 mb-1 block">Categoría</label>
+                            <select id="ob-category" onchange="updateTaxOptions()" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition">
+                                <option>Impuestos Nacionales (SENIAT)</option>
+                                <option>ISLR (Anual)</option>
+                                <option>Impuestos Municipales</option>
+                                <option>Parafiscales</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-xs font-medium text-slate-700 mb-1 block">Impuesto / Tributo</label>
+                            <select id="ob-tax" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition"></select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="text-xs font-medium text-slate-700 mb-1 block">Periodo (Mes y Año)</label>
+                                <select id="ob-period" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition"></select>
+                            </div>
+                            <div>
+                                <label class="text-xs font-medium text-slate-700 mb-1 block">Vencimiento *</label>
+                                <input type="date" id="ob-duedate" required class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:border-blue-600 focus:outline-none transition" />
+                            </div>
+                        </div>
+                        <div>
+                            <label class="text-xs font-medium text-slate-700 mb-1 block">Monto (Bs.) *</label>
+                            <input type="text" id="ob-amount" required placeholder="Ej: 1985,36 o 198536" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 font-mono font-semibold placeholder-slate-400 focus:border-blue-600 focus:outline-none transition" />
+                        </div>
+                        <div>
+                            <label class="text-xs font-medium text-slate-700 mb-1 block">Estado</label>
+                            <select id="ob-status" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 font-medium focus:border-blue-600 focus:outline-none transition">
+                                <option>Por pagar</option>
+                                <option>Enviado al cliente</option>
+                                <option>Pagado</option>
+                                <option>Vencido</option>
+                            </select>
+                        </div>
+                        <div class="flex gap-2 pt-2">
+                            <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-xl transition text-xs">Guardar obligación</button>
+                            <button type="button" onclick="resetObligationForm(true)" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3.5 py-2.5 rounded-xl text-xs font-medium transition">Limpiar todo</button>
+                        </div>
+                    </form>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="js/core.js"></script>
+    <script src="js/nav.js"></script>
+    <script>
+        let batchClientCount = 0;
+
+        function populateObligationPeriodSelector(selectedVal = '') {
+            const el = document.getElementById('ob-period');
+            if (!el) return;
+            const currentVal = selectedVal || el.value || 'Diciembre 2026';
+            const choices = [];
+            getAvailableYears().slice().reverse().forEach(yr => {
+                ORDERED_MONTHS.forEach(mo => choices.push(`${mo} ${yr}`));
+            });
+            if (currentVal && !choices.includes(currentVal)) choices.unshift(currentVal);
+            el.innerHTML = choices.map(p =>
+                `<option value="${escapeHtmlText(p)}" ${p === currentVal ? 'selected' : ''}>${escapeHtmlText(p)}</option>`
+            ).join('');
+        }
+
+        function getCurrentClientTaxpayerType() {
+            const rifVal = document.getElementById('ob-rif')?.value || '';
+            const nameVal = document.getElementById('ob-client')?.value || '';
+            const matched = resolveMatchingClient(rifVal, nameVal);
+            return matched ? normalizeTaxpayerType(matched.taxpayerType) : TAXPAYER_SPNE;
+        }
+
+        function updateTaxpayerBadge(taxpayerType) {
+            const badgeEl = document.getElementById('ob-taxpayer-badge');
+            if (!badgeEl) return;
+            const isSpe = taxpayerType === TAXPAYER_SPE;
+            badgeEl.innerHTML = `Tipo de contribuyente: <span class="${isSpe ? 'text-amber-700 font-semibold' : 'text-slate-800 font-medium'}">${taxpayerType}</span>`;
+        }
+
+        function updateTaxOptions(preserveSelectedTax = '') {
+            const catEl = document.getElementById('ob-category');
+            const select = document.getElementById('ob-tax');
+            if (!catEl || !select) return;
+
+            const taxpayerType = getCurrentClientTaxpayerType();
+            updateTaxpayerBadge(taxpayerType);
+
+            const cat = catEl.value;
+            let optionsList = [];
+            if (cat === "Impuestos Nacionales (SENIAT)") {
+                optionsList = taxpayerType === TAXPAYER_SPE ? seniatSpeTaxes : seniatSpneTaxes;
+            } else {
+                optionsList = taxCatalog[cat] || [];
+            }
+
+            select.innerHTML = '';
+            optionsList.forEach(opt => {
+                const el = document.createElement('option');
+                el.value = opt;
+                el.textContent = opt;
+                select.appendChild(el);
+            });
+
+            if (preserveSelectedTax && optionsList.includes(preserveSelectedTax)) {
+                select.value = preserveSelectedTax;
+            }
+        }
+
+        function hideClientSuggestions() {
+            const box = document.getElementById('client-suggestions');
+            if (box) {
+                box.innerHTML = '';
+                box.classList.add('hidden');
+            }
+        }
+
+        function selectClientSuggestion(clientId) {
+            const found = clients.find(c => c.id === clientId);
+            if (!found) return;
+            document.getElementById('ob-rif').value = found.rif || '';
+            document.getElementById('ob-client').value = found.name || '';
+            hideClientSuggestions();
+            updateTaxOptions();
+        }
+
+        function autofillByRif(val) {
+            const cleanVal = (val || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+            if (!cleanVal) {
+                updateTaxOptions();
+                return;
+            }
+            const found = clients.find(c => (c.rif || '').toLowerCase().replace(/[^a-z0-9]/g, '') === cleanVal)
+                || clients.find(c => (c.rif || '').toLowerCase().replace(/[^a-z0-9]/g, '').includes(cleanVal));
+            if (found) {
+                document.getElementById('ob-client').value = found.name;
+                hideClientSuggestions();
+            }
+            updateTaxOptions();
+        }
+
+        function autofillByName(val) {
+            const box = document.getElementById('client-suggestions');
+            const rifInput = document.getElementById('ob-rif');
+            const trimmed = (val || '').trim();
+            if (!trimmed || !box) {
+                hideClientSuggestions();
+                updateTaxOptions();
+                return;
+            }
+            const matches = findClientsByQuery(trimmed);
+            if (matches.length === 0) {
+                hideClientSuggestions();
+                updateTaxOptions();
+                return;
+            }
+            if (matches.length === 1 && rifInput) {
+                rifInput.value = matches[0].rif || rifInput.value;
+            }
+            box.innerHTML = matches.slice(0, 6).map(c => {
+                const tType = normalizeTaxpayerType(c.taxpayerType);
+                const shortTag = tType.startsWith("SPE") ? "SPE" : "SPNE";
+                return `
+                    <button type="button" onclick="selectClientSuggestion(${c.id})" class="w-full text-left px-3 py-2 hover:bg-slate-100 transition flex justify-between items-center gap-2 text-xs">
+                        <span class="font-semibold text-slate-900 truncate">${escapeHtmlText(c.name)} <span class="text-[10px] font-normal text-slate-500">[${shortTag}]</span></span>
+                        <span class="font-mono text-[11px] text-slate-500 shrink-0">${escapeHtmlText(c.rif || 'S/N')}</span>
+                    </button>
+                `;
+            }).join('');
+            box.classList.remove('hidden');
+            updateTaxOptions();
+        }
+
+        document.addEventListener('click', (e) => {
+            const clientInput = document.getElementById('ob-client');
+            const suggestionsBox = document.getElementById('client-suggestions');
+            if (!clientInput || !suggestionsBox) return;
+            if (!clientInput.contains(e.target) && !suggestionsBox.contains(e.target)) {
+                hideClientSuggestions();
+            }
+        });
+
+        function updateBatchClientBadge() {
+            const badge = document.getElementById('keep-client-counter');
+            const keepCheckbox = document.getElementById('ob-keep-client');
+            if (!badge) return;
+            if (keepCheckbox?.checked && batchClientCount > 0) {
+                badge.textContent = `${batchClientCount} cargados`;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function handleKeepClientToggle() {
+            if (!document.getElementById('ob-keep-client')?.checked) batchClientCount = 0;
+            updateBatchClientBadge();
+        }
+
+        function resetObligationForm(clearKeepClient = false) {
+            document.getElementById('obligation-edit-id').value = '';
+            document.getElementById('ob-calendar-key').value = '';
+            document.getElementById('ob-rif').value = '';
+            document.getElementById('ob-client').value = '';
+            hideClientSuggestions();
+            document.getElementById('ob-amount').value = '';
+            if (clearKeepClient) {
+                const keepEl = document.getElementById('ob-keep-client');
+                if (keepEl) keepEl.checked = false;
+                batchClientCount = 0;
+            }
+            document.getElementById('obligation-form-title').innerText = 'Registrar Obligación';
+            updateTaxOptions();
+            updateBatchClientBadge();
+        }
+
+        async function saveObligation(e) {
+            e.preventDefault();
+            const editId = document.getElementById('obligation-edit-id').value;
+            const calendarKey = document.getElementById('ob-calendar-key').value || '';
+            const rawRif = document.getElementById('ob-rif').value;
+            const rawClientName = document.getElementById('ob-client').value;
+            const matchedClient = resolveMatchingClient(rawRif, rawClientName);
+
+            const finalRif = matchedClient ? (matchedClient.rif || rawRif || 'S/N') : (rawRif.trim() || 'S/N');
+            const finalClientName = matchedClient ? matchedClient.name : rawClientName.trim();
+            const finalGroup = matchedClient ? (matchedClient.group || '') : '';
+            const formattedAmount = cleanAndFormatAmountInput(document.getElementById('ob-amount').value);
+
+            const selectedTax = document.getElementById('ob-tax').value;
+            const selectedDueDate = document.getElementById('ob-duedate').value;
+            const todayIso = toIsoDateLocal(new Date());
+            const computedDueDate = isRpvhTax(selectedTax)
+                ? toIsoDateLocal(addBusinessDays(new Date(todayIso + 'T00:00:00'), RPVH_BUSINESS_DAYS))
+                : selectedDueDate;
+
+            const keepClientAfterSave = !editId && Boolean(document.getElementById('ob-keep-client')?.checked);
+
+            if (editId) {
+                obligations = obligations.map(o => String(o.id) === String(editId) ? {
+                    ...o,
+                    clientId: matchedClient ? matchedClient.id : (o.clientId || null),
+                    calendarKey: calendarKey || o.calendarKey || '',
+                    rif: finalRif,
+                    clientName: finalClientName,
+                    group: finalGroup,
+                    category: document.getElementById('ob-category').value,
+                    taxType: selectedTax,
+                    period: document.getElementById('ob-period').value,
+                    dueDate: computedDueDate || selectedDueDate,
+                    amountStr: formattedAmount,
+                    status: document.getElementById('ob-status').value
+                } : o);
+            } else {
+                obligations.unshift({
+                    id: Date.now(),
+                    createdAt: todayIso,
+                    clientId: matchedClient ? matchedClient.id : null,
+                    calendarKey,
+                    rif: finalRif,
+                    clientName: finalClientName,
+                    group: finalGroup,
+                    category: document.getElementById('ob-category').value,
+                    taxType: selectedTax,
+                    period: document.getElementById('ob-period').value,
+                    dueDate: computedDueDate || selectedDueDate,
+                    amountStr: formattedAmount,
+                    status: document.getElementById('ob-status').value
+                });
+                if (keepClientAfterSave) batchClientCount += 1;
+            }
+
+            await saveData();
+
+            if (keepClientAfterSave) {
+                document.getElementById('obligation-edit-id').value = '';
+                document.getElementById('ob-calendar-key').value = '';
+                document.getElementById('ob-rif').value = finalRif;
+                document.getElementById('ob-client').value = finalClientName;
+                document.getElementById('ob-amount').value = '';
+                document.getElementById('obligation-form-title').innerText = 'Registrar Obligación';
+                updateTaxOptions();
+                updateBatchClientBadge();
+                document.getElementById('ob-tax').focus();
+            } else {
+                resetObligationForm(true);
+            }
+        }
+
+        function applyIncomingPrefill() {
+            const rawDraft = localStorage.getItem('lc_prefill_obligation');
+            if (rawDraft) {
+                localStorage.removeItem('lc_prefill_obligation');
+                try {
+                    const draft = JSON.parse(rawDraft);
+                    if (draft) {
+                        document.getElementById('obligation-edit-id').value = draft.editId || '';
+                        document.getElementById('ob-calendar-key').value = draft.calendarKey || '';
+                        document.getElementById('ob-rif').value = draft.rif || '';
+                        document.getElementById('ob-client').value = draft.clientName || '';
+                        if (draft.category) document.getElementById('ob-category').value = draft.category;
+                        updateTaxOptions(draft.taxType || '');
+                        populateObligationPeriodSelector(draft.period || 'Diciembre 2026');
+                        if (draft.period) document.getElementById('ob-period').value = draft.period;
+                        if (draft.dueDate) document.getElementById('ob-duedate').value = draft.dueDate;
+                        if (draft.amountStr) document.getElementById('ob-amount').value = draft.amountStr;
+                        if (draft.status) document.getElementById('ob-status').value = draft.status;
+                        if (draft.editId) document.getElementById('obligation-form-title').innerText = 'Editar Obligación';
+                        return;
+                    }
+                } catch (err) {
+                    console.error(err);
+                }
+            }
+
+            const params = new URLSearchParams(window.location.search);
+            const editId = params.get('edit');
+            if (editId) {
+                const found = obligations.find(o => String(o.id) === String(editId));
+                if (found) {
+                    document.getElementById('obligation-edit-id').value = found.id;
+                    document.getElementById('ob-calendar-key').value = found.calendarKey || '';
+                    document.getElementById('ob-rif').value = found.rif || '';
+                    document.getElementById('ob-client').value = found.clientName || '';
+                    if (found.category) document.getElementById('ob-category').value = found.category;
+                    updateTaxOptions(found.taxType || '');
+                    populateObligationPeriodSelector(found.period || 'Diciembre 2026');
+                    if (found.period) document.getElementById('ob-period').value = found.period;
+                    if (found.dueDate) document.getElementById('ob-duedate').value = found.dueDate;
+                    if (found.amountStr) document.getElementById('ob-amount').value = found.amountStr;
+                    if (found.status) document.getElementById('ob-status').value = found.status;
+                    document.getElementById('obligation-form-title').innerText = 'Editar Obligación';
+                }
+            }
+        }
+
+        renderShell({
+            pageId: 'registro',
+            title: 'Registrar Obligación',
+            subtitle: 'Registro y edición de obligaciones tributarias y parafiscales'
+        });
+        populateObligationPeriodSelector('Diciembre 2026');
+        updateTaxOptions();
+        applyIncomingPrefill();
+        onDataUpdated(() => updateTaxOptions(document.getElementById('ob-tax')?.value || ''));
+        loadFromFirebase().then(() => {
+            updateTaxOptions(document.getElementById('ob-tax')?.value || '');
+        });
+    </script>
+</body>
+</html>

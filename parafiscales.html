@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Legal & Contable. - Consulta Parafiscales</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col p-4 antialiased">
+    <div class="w-full max-w-6xl mx-auto bg-white min-h-[88vh] rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col md:flex-row">
+        <aside id="sidebar-nav" class="hidden w-full md:w-64 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 flex flex-col justify-between shrink-0"></aside>
+
+        <div class="flex-1 min-w-0 flex flex-col">
+            <header id="top-header" class="bg-slate-50/80 border-b border-slate-200 px-6 py-3.5 flex flex-wrap justify-between items-center gap-3"></header>
+
+            <main class="p-6 flex-1 min-w-0 bg-white">
+                <div class="bg-slate-50/80 p-6 rounded-2xl border border-slate-200 space-y-6">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 border-b border-slate-200 pb-5">
+                        <div>
+                            <label class="text-xs font-medium text-slate-700 mb-1 block">Tributo parafiscal</label>
+                            <select id="pf-filter-tax" onchange="renderParafiscalesTab()" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition">
+                                <option value="">Todos los parafiscales</option>
+                                <option value="SSO">SSO / IVSS - Seguro Social Obligatorio</option>
+                                <option value="RPVH">RPVH - Vivienda y Hábitat</option>
+                                <option value="INCES">INCES</option>
+                                <option value="CLAD">CLAD - Contribución Ley Anti Drogas</option>
+                                <option value="FONACIT">FONACIT</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-xs font-medium text-slate-700 mb-1 block">Estado</label>
+                            <select id="pf-filter-status" onchange="renderParafiscalesTab()" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition">
+                                <option value="PENDING">Pendientes (no pagados)</option>
+                                <option value="ALL">Todos los estados</option>
+                                <option value="Por pagar">Por pagar</option>
+                                <option value="Enviado al cliente">Enviado al cliente</option>
+                                <option value="Vencido">Vencido</option>
+                                <option value="Pagado">Pagado</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-xs font-medium text-slate-700 mb-1 block">Grupo</label>
+                            <select id="pf-filter-group" onchange="renderParafiscalesTab()" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition">
+                                <option value="">Todos los grupos</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-xs font-medium text-slate-700 mb-1 block">Buscar empresa o RIF</label>
+                            <input type="text" id="pf-filter-search" oninput="renderParafiscalesTab()" placeholder="Ej: Chaban, Venesul, J-..." class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs placeholder-slate-400 focus:border-blue-600 focus:outline-none transition" />
+                        </div>
+                    </div>
+                    <div id="parafiscales-results" class="space-y-4"></div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="js/core.js"></script>
+    <script src="js/nav.js"></script>
+    <script>
+        function getParafiscalSortRank(taxName) {
+            const upper = String(taxName || '').toUpperCase();
+            if (upper.includes('SSO') || upper.includes('IVSS')) return 1;
+            if (upper.includes('RPVH')) return 2;
+            if (upper.includes('INCES')) return 3;
+            return 100;
+        }
+
+        function compareParafiscalNames(a, b) {
+            const rankA = getParafiscalSortRank(a);
+            const rankB = getParafiscalSortRank(b);
+            if (rankA !== rankB) return rankA - rankB;
+            return String(a || '').localeCompare(String(b || ''), 'es');
+        }
+
+        function toggleMissingPfPopover(event) {
+            event.stopPropagation();
+            const pop = document.getElementById('pf-missing-popover');
+            if (pop) pop.classList.toggle('hidden');
+        }
+
+        document.addEventListener('click', (e) => {
+            const pop = document.getElementById('pf-missing-popover');
+            const trigger = document.getElementById('pf-missing-trigger');
+            if (!pop || pop.classList.contains('hidden')) return;
+            if (!pop.contains(e.target) && (!trigger || !trigger.contains(e.target))) {
+                pop.classList.add('hidden');
+            }
+        });
+
+        async function markPfAsPaid(id) {
+            obligations = obligations.map(o => String(o.id) === String(id) ? { ...o, status: 'Pagado' } : o);
+            await saveData();
+        }
+
+        function syncPfGroupFilter() {
+            const pfGroupEl = document.getElementById('pf-filter-group');
+            if (!pfGroupEl) return;
+            const prev = pfGroupEl.value || '';
+            pfGroupEl.innerHTML = '<option value="">Todos los grupos</option>' +
+                groups.map(g => `<option value="${escapeHtmlText(g.name)}">${escapeHtmlText(g.name)}</option>`).join('') +
+                '<option value="__SIN_GRUPO__">Sin grupo</option>';
+            pfGroupEl.value = prev;
+        }
+
+        function renderParafiscalesTab() {
+            syncPfGroupFilter();
+            const container = document.getElementById('parafiscales-results');
+            if (!container) return;
+
+            const taxFilter = (document.getElementById('pf-filter-tax')?.value || '').trim().toUpperCase();
+            const statusFilter = document.getElementById('pf-filter-status')?.value || 'PENDING';
+            const groupFilter = document.getElementById('pf-filter-group')?.value || '';
+            const groupFilterNorm = normalizeSearchText(groupFilter);
+            const searchNorm = normalizeSearchText((document.getElementById('pf-filter-search')?.value || '').trim());
+
+            const scopedClients = clients.filter(c => {
+                const cGroup = (c.group || '').trim();
+                if (groupFilter === '__SIN_GRUPO__' && cGroup) return false;
+                if (groupFilter && groupFilter !== '__SIN_GRUPO__' && normalizeSearchText(cGroup) !== groupFilterNorm) return false;
+                if (searchNorm) {
+                    const nameNorm = normalizeSearchText(c.name || '');
+                    const rifClean = (c.rif || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+                    const compactSearch = searchNorm.replace(/[^a-z0-9]/g, '');
+                    if (!nameNorm.includes(searchNorm) && !(compactSearch.length > 0 && rifClean.includes(compactSearch))) return false;
+                }
+                return true;
+            });
+
+            const basePfObs = obligations.filter(o => {
+                if (!isParafiscalObligation(o)) return false;
+                if (taxFilter && !String(o.taxType || '').toUpperCase().includes(taxFilter)) return false;
+                const matchedClient = resolveMatchingClient(o.rif, o.clientName);
+                const itemGroup = (o.group || matchedClient?.group || '').trim();
+                if (groupFilter === '__SIN_GRUPO__' && itemGroup) return false;
+                if (groupFilter && groupFilter !== '__SIN_GRUPO__' && normalizeSearchText(itemGroup) !== groupFilterNorm) return false;
+                if (searchNorm) {
+                    const nameNorm = normalizeSearchText(o.clientName || '');
+                    const rifClean = (o.rif || matchedClient?.rif || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+                    const compactSearch = searchNorm.replace(/[^a-z0-9]/g, '');
+                    const taxNorm = normalizeSearchText(o.taxType || '');
+                    if (!nameNorm.includes(searchNorm) && !(compactSearch.length > 0 && rifClean.includes(compactSearch)) && !taxNorm.includes(searchNorm)) {
+                        return false;
+                    }
+                }
+                return true;
+            });
+
+            const missingClients = scopedClients.filter(c => !basePfObs.some(o => obligationMatchesClient(o, c)));
+            const pfObs = basePfObs.filter(o => {
+                if (statusFilter === 'PENDING' && o.status === 'Pagado') return false;
+                if (statusFilter !== 'PENDING' && statusFilter !== 'ALL' && o.status !== statusFilter) return false;
+                return true;
+            });
+
+            const totalBs = pfObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
+            const totalsByTax = {};
+            pfObs.forEach(o => {
+                const t = o.taxType || 'Parafiscal';
+                totalsByTax[t] = (totalsByTax[t] || 0) + parseToNumber(o.amountStr);
+            });
+            const sortedTaxEntries = Object.entries(totalsByTax).sort((a, b) => compareParafiscalNames(a[0], b[0]));
+
+            const missingListItemsHtml = missingClients.length === 0
+                ? `<div class="text-xs text-emerald-700 py-1">Todos los clientes registrados tienen entrada parafiscal.</div>`
+                : missingClients.map(c => `
+                    <div class="py-1.5 px-2 rounded-lg bg-slate-50 border border-slate-200 flex justify-between items-center gap-2 text-xs">
+                        <span class="font-medium text-slate-900 truncate">${escapeHtmlText(c.name)}</span>
+                        <span class="font-mono text-[11px] text-slate-500 shrink-0">${escapeHtmlText(c.rif || 'S/N')}</span>
+                    </div>
+                `).join('');
+
+            const coverageBadgeHtml = `
+                <div class="relative inline-block">
+                    <button type="button" id="pf-missing-trigger" onclick="toggleMissingPfPopover(event)" class="text-[11px] bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 px-3 py-1 rounded-full font-mono font-semibold transition cursor-pointer">
+                        ${basePfObs.length} registros de ${scopedClients.length} · Faltan ${missingClients.length}
+                    </button>
+                    <div id="pf-missing-popover" class="hidden z-30 absolute left-0 sm:left-auto sm:right-0 mt-2 w-80 max-w-[85vw] bg-white border border-slate-300 rounded-2xl shadow-xl p-3.5 space-y-2">
+                        <div class="flex justify-between items-center border-b border-slate-200 pb-2">
+                            <span class="text-xs font-bold text-slate-900">Faltan por registrar (${missingClients.length})</span>
+                            <span class="text-[10px] text-slate-500 font-mono">${basePfObs.length}/${scopedClients.length}</span>
+                        </div>
+                        <div class="max-h-56 overflow-y-auto space-y-1.5 pr-1">${missingListItemsHtml}</div>
+                    </div>
+                </div>
+            `;
+
+            const summaryCardsHtml = sortedTaxEntries.length > 0
+                ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">` +
+                    sortedTaxEntries.map(([tName, sum]) => `
+                        <div class="bg-white border border-slate-200 rounded-xl p-3.5 flex justify-between items-center gap-2">
+                            <span class="text-xs font-medium text-slate-700 truncate">${escapeHtmlText(tName)}</span>
+                            <span class="font-mono text-xs font-bold text-slate-900 shrink-0">Bs. ${formatCurrency(sum)}</span>
+                        </div>
+                    `).join('') +
+                  `</div>`
+                : '';
+
+            const rowsHtml = pfObs.length === 0
+                ? `<div class="bg-white p-4 rounded-2xl border border-slate-200 text-xs text-slate-500 italic">No hay registros parafiscales que coincidan con el filtro seleccionado.</div>`
+                : pfObs.map(o => {
+                    const matchedClient = resolveMatchingClient(o.rif, o.clientName);
+                    const grpLabel = (o.group || matchedClient?.group || '').trim();
+                    const rifLabel = o.rif || matchedClient?.rif || 'S/N';
+                    return `
+                        <div class="bg-white p-4 rounded-2xl border border-slate-200 flex flex-wrap justify-between items-start gap-3 text-xs">
+                            <div class="space-y-0.5">
+                                <div class="font-semibold text-slate-900 text-sm">${escapeHtmlText(o.clientName)} <span class="text-[11px] font-mono text-slate-500">(${escapeHtmlText(rifLabel)})</span>${grpLabel ? ` · <span class="text-blue-700 font-normal">${escapeHtmlText(grpLabel)}</span>` : ''}</div>
+                                <div class="text-slate-700 font-medium">${escapeHtmlText(o.taxType)}</div>
+                                <div class="text-[11px] text-slate-500">${escapeHtmlText(o.period || 'N/A')} · Vence ${formatDate(o.dueDate)} ·${escapeHtmlText(o.status)}</div>
+                            </div>
+                            <div class="text-right shrink-0 space-y-1.5">
+                                <span class="font-mono text-slate-900 font-bold text-sm block">Bs. ${escapeHtmlText(o.amountStr || '0,00')}</span>
+                                <div class="flex items-center justify-end gap-1.5">
+                                    ${o.status !== 'Pagado' ? `<button type="button" onclick="markPfAsPaid(${o.id})" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">Pagado</button>` : ''}
+                                    <a href="registro.html?edit=${encodeURIComponent(o.id)}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">Editar</a>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+            container.innerHTML = `
+                <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-sm font-bold text-slate-900">Resumen de Parafiscales</span>
+                        ${coverageBadgeHtml}
+                    </div>
+                    <div class="font-mono text-sm font-bold text-slate-900">Total: Bs. ${formatCurrency(totalBs)}</div>
+                </div>
+                ${summaryCardsHtml}
+                <div class="space-y-2.5">${rowsHtml}</div>
+            `;
+        }
+
+        renderShell({
+            pageId: 'parafiscales',
+            title: 'Consulta Parafiscales',
+            subtitle: 'Vista rápida de SSO/IVSS, RPVH, INCES, CLAD y FONACIT'
+        });
+        onDataUpdated(renderParafiscalesTab);
+        renderParafiscalesTab();
+        loadFromFirebase();
+    </script>
+</body>
+</html>

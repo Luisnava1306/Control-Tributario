@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Legal & Contable. - Consulta de Registros</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col p-4 antialiased">
+    <div class="w-full max-w-6xl mx-auto bg-white min-h-[88vh] rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col md:flex-row">
+        <aside id="sidebar-nav" class="hidden w-full md:w-64 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 flex flex-col justify-between shrink-0"></aside>
+
+        <div class="flex-1 min-w-0 flex flex-col">
+            <header id="top-header" class="bg-slate-50/80 border-b border-slate-200 px-6 py-3.5 flex flex-wrap justify-between items-center gap-3"></header>
+
+            <main class="p-6 flex-1 min-w-0 bg-white">
+                <div class="bg-slate-50/80 p-6 rounded-2xl border border-slate-200 space-y-5">
+                    <div class="border-b border-slate-200 pb-5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+                            <div class="lg:col-span-2">
+                                <label for="filter-year" class="text-xs font-medium text-slate-700 mb-1 block">Año</label>
+                                <select id="filter-year" onchange="handlePeriodQuery()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition"></select>
+                            </div>
+                            <div class="lg:col-span-2">
+                                <label for="filter-period" class="text-xs font-medium text-slate-700 mb-1 block">Mes</label>
+                                <select id="filter-period" onchange="handlePeriodQuery()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition"></select>
+                            </div>
+                            <div class="lg:col-span-3">
+                                <label for="filter-period-group" class="text-xs font-medium text-slate-700 mb-1 block">Grupo</label>
+                                <select id="filter-period-group" onchange="handlePeriodGroupChange()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition">
+                                    <option value="">Todos los grupos</option>
+                                </select>
+                            </div>
+                            <div class="lg:col-span-3">
+                                <label for="filter-period-client" class="text-xs font-medium text-slate-700 mb-1 block">Cliente</label>
+                                <select id="filter-period-client" onchange="handlePeriodQuery()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition">
+                                    <option value="">Todos los clientes</option>
+                                </select>
+                            </div>
+                            <div class="lg:col-span-2">
+                                <button type="button" onclick="resetHistoricalPeriodFilter()" class="w-full bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3 py-2.5 rounded-xl text-xs font-medium transition">
+                                    Reiniciar
+                                </button>
+                            </div>
+                        </div>
+                        <select id="filter-period-status" onchange="handlePeriodQuery()" class="hidden">
+                            <option value="ALL">Por Pagar y Pagado</option>
+                            <option value="POR_PAGAR">Solo Por Pagar</option>
+                            <option value="PAGADO">Solo Pagado</option>
+                        </select>
+                    </div>
+                    <div id="period-results" class="space-y-3"></div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <div id="png-preview-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 p-4 flex items-center justify-center">
+        <div class="bg-white rounded-2xl border border-slate-200 max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap justify-between items-center gap-2 bg-slate-50">
+                <div>
+                    <h4 id="png-preview-title" class="text-sm font-bold text-slate-900">Vista previa del comprobante PNG (Tamaño Carta)</h4>
+                    <p class="text-[11px] text-slate-500">Haz clic en <strong>Guardar PNG</strong> para descargar o clic derecho sobre cada hoja.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="downloadCurrentPreviewPages()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-xl text-xs font-medium transition">Guardar PNG</button>
+                    <button type="button" onclick="closePngPreviewModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-1.5 rounded-xl text-xs font-semibold transition">Cerrar</button>
+                </div>
+            </div>
+            <div id="png-preview-pages" class="p-4 overflow-auto bg-slate-100 flex flex-col items-center gap-5"></div>
+        </div>
+    </div>
+
+    <script src="js/core.js"></script>
+    <script src="js/nav.js"></script>
+    <script>
+        let periodObligationsCache = new Map();
+        let lastGeneratedPages = [];
+
+        function applyInitialStatusFromQuery() {
+            const params = new URLSearchParams(window.location.search);
+            const st = (params.get('status') || '').toUpperCase();
+            const statusEl = document.getElementById('filter-period-status');
+            if (statusEl && (st === 'POR_PAGAR' || st === 'PAGADO' || st === 'ALL')) {
+                statusEl.value = st;
+            }
+        }
+
+        function getPeriodClientChoices(selectedGroup) {
+            const namesMap = new Map();
+            clients.forEach(c => {
+                const cGroup = (c.group || '').trim();
+                if (selectedGroup === '__SIN_GRUPO__' && cGroup) return;
+                if (selectedGroup && selectedGroup !== '__SIN_GRUPO__' && normalizeSearchText(cGroup) !== normalizeSearchText(selectedGroup)) return;
+                if (c.name) namesMap.set(normalizeSearchText(c.name), c.name);
+            });
+            obligations.forEach(o => {
+                const matched = resolveMatchingClient(o.rif, o.clientName);
+                const obGroup = (o.group || matched?.group || '').trim();
+                if (selectedGroup === '__SIN_GRUPO__' && obGroup) return;
+                if (selectedGroup && selectedGroup !== '__SIN_GRUPO__' && normalizeSearchText(obGroup) !== normalizeSearchText(selectedGroup)) return;
+                if (o.clientName) {
+                    const key = normalizeSearchText(o.clientName);
+                    if (!namesMap.has(key)) namesMap.set(key, o.clientName);
+                }
+            });
+            return Array.from(namesMap.values()).sort((a, b) => a.localeCompare(b, 'es'));
+        }
+
+        function populatePeriodFilters() {
+            const yearEl = document.getElementById('filter-year');
+            const monthEl = document.getElementById('filter-period');
+            const groupEl = document.getElementById('filter-period-group');
+            const clientEl = document.getElementById('filter-period-client');
+
+            if (yearEl) {
+                const prev = yearEl.dataset.init === '1' ? yearEl.value : '2026';
+                yearEl.innerHTML = '<option value="">Todos los años</option>' +
+                    getAvailableYears().map(y => `<option value="${y}">${y}</option>`).join('');
+                yearEl.value = prev;
+                yearEl.dataset.init = '1';
+            }
+
+            if (monthEl) {
+                const prev = monthEl.dataset.init === '1' ? monthEl.value : 'Diciembre';
+                monthEl.innerHTML = '<option value="">Todos los meses</option>' +
+                    getAvailableMonths().map(m => `<option value="${escapeHtmlText(m)}">${escapeHtmlText(m)}</option>`).join('');
+                monthEl.value = prev;
+                monthEl.dataset.init = '1';
+            }
+
+            const prevGroup = groupEl?.value || '';
+            if (groupEl) {
+                groupEl.innerHTML = '<option value="">Todos los grupos</option>' +
+                    groups.map(g => `<option value="${escapeHtmlText(g.name)}">${escapeHtmlText(g.name)}</option>`).join('') +
+                    '<option value="__SIN_GRUPO__">Sin grupo</option>';
+                groupEl.value = prevGroup;
+            }
+
+            if (clientEl) {
+                const prevClient = clientEl.value || '';
+                const choices = getPeriodClientChoices(prevGroup);
+                clientEl.innerHTML = '<option value="">Todos los clientes</option>' +
+                    choices.map(n => `<option value="${escapeHtmlText(n)}">${escapeHtmlText(n)}</option>`).join('');
+                clientEl.value = choices.includes(prevClient) ? prevClient : '';
+            }
+        }
+
+        function handlePeriodGroupChange() {
+            const groupEl = document.getElementById('filter-period-group');
+            const clientEl = document.getElementById('filter-period-client');
+            const selectedGroup = groupEl?.value || '';
+            if (clientEl) {
+                const prevClient = clientEl.value || '';
+                const choices = getPeriodClientChoices(selectedGroup);
+                clientEl.innerHTML = '<option value="">Todos los clientes</option>' +
+                    choices.map(n => `<option value="${escapeHtmlText(n)}">${escapeHtmlText(n)}</option>`).join('');
+                clientEl.value = choices.includes(prevClient) ? prevClient : '';
+            }
+            handlePeriodQuery();
+        }
+
+        function resetHistoricalPeriodFilter() {
+            document.getElementById('filter-year').value = '2026';
+            document.getElementById('filter-period').value = 'Diciembre';
+            document.getElementById('filter-period-group').value = '';
+            document.getElementById('filter-period-status').value = 'ALL';
+            populatePeriodFilters();
+            document.getElementById('filter-period-client').value = '';
+            handlePeriodQuery();
+        }
+
+        function getFilteredPeriodObligations() {
+            const selectedYear = (document.getElementById('filter-year')?.value || '').trim();
+            const selectedMonth = (document.getElementById('filter-period')?.value || '').trim();
+            const selectedGroup = (document.getElementById('filter-period-group')?.value || '').trim();
+            const selectedClient = (document.getElementById('filter-period-client')?.value || '').trim();
+            const selectedStatus = (document.getElementById('filter-period-status')?.value || 'ALL').trim();
+
+            const filteredObs = obligations.filter(o => {
+                if (selectedYear || selectedMonth) {
+                    const periodStr = String(o.period || '').trim();
+                    const parts = parsePeriodParts(periodStr);
+                    const dueYear = o.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(String(o.dueDate)) ? String(o.dueDate).slice(0, 4) : '';
+                    const yearOk = !selectedYear || parts.year === selectedYear || dueYear === selectedYear;
+                    const monthOk = !selectedMonth || normalizeSearchText(parts.month) === normalizeSearchText(selectedMonth) || normalizeSearchText(periodStr).includes(normalizeSearchText(selectedMonth));
+                    if (!yearOk || !monthOk) return false;
+                }
+
+                const matched = resolveMatchingClient(o.rif, o.clientName);
+                const itemGroup = (o.group || matched?.group || '').trim();
+                if (selectedGroup === '__SIN_GRUPO__' && itemGroup) return false;
+                if (selectedGroup && selectedGroup !== '__SIN_GRUPO__' && normalizeSearchText(itemGroup) !== normalizeSearchText(selectedGroup)) return false;
+
+                if (selectedClient) {
+                    const obName = normalizeSearchText(o.clientName || '');
+                    const matchedName = normalizeSearchText(matched?.name || '');
+                    const targetName = normalizeSearchText(selectedClient);
+                    if (obName !== targetName && matchedName !== targetName) return false;
+                }
+
+                if (selectedStatus === 'POR_PAGAR') return o.status !== 'Pagado';
+                if (selectedStatus === 'PAGADO') return o.status === 'Pagado';
+                return true;
+            });
+
+            const periodLabel = selectedMonth && selectedYear
+                ? `${selectedMonth} ${selectedYear}`
+                : selectedYear ? `Año ${selectedYear}` : selectedMonth ? `${selectedMonth}` : 'Todos los periodos';
+            const groupText = selectedGroup === '__SIN_GRUPO__' ? 'Sin grupo' : (selectedGroup || 'Todos los grupos');
+            const clientText = selectedClient || 'Todos los clientes';
+
+            return { selectedStatus, filteredObs, periodLabel, groupText, clientText };
+        }
+
+        function sendEmailForCompanyInPeriod(compName, compRif, itemIds) {
+            const idSet = new Set((itemIds || []).map(String));
+            const items = obligations.filter(o => idSet.has(String(o.id)));
+            if (items.length === 0) return;
+            const matchedClient = resolveMatchingClient(compRif, compName);
+            const totalBs = items.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
+            const lines = items.map(o =>
+                `- ${o.taxType} | Periodo: ${o.period || 'N/A'} | Vence: ${formatDate(o.dueDate)} | Bs. ${o.amountStr || '0,00'} [${o.status || 'Por pagar'}]`
+            );
+            openMailtoLink(
+                matchedClient?.email || '',
+                `Relación de Obligaciones - ${compName} (${items.length})`,
+                `Empresa: ${compName}${compRif ? ` (${compRif})` : ''}\n\n${lines.join('\n')}\n\nTotal: Bs. ${formatCurrency(totalBs)}\n\nSaludos,\nLegal & Contable.`
+            );
+        }
+
+        async function togglePeriodPaidStatus(id) {
+            obligations = obligations.map(o => String(o.id) === String(id)
+                ? { ...o, status: o.status === 'Pagado' ? 'Por pagar' : 'Pagado' }
+                : o
+            );
+            await saveData();
+        }
+
+        async function payAllPeriodCompanyObligations(cacheKey) {
+            const ids = periodObligationsCache.get(cacheKey);
+            if (!Array.isArray(ids) || ids.length === 0) return;
+            const idSet = new Set(ids.map(String));
+            obligations = obligations.map(o => idSet.has(String(o.id)) && o.status !== 'Pagado' ? { ...o, status: 'Pagado' } : o);
+            await saveData();
+        }
+
+        function editSelectedPeriodObligation(selectId) {
+            const id = document.getElementById(selectId)?.value;
+            if (!id) return;
+            window.location.href = `registro.html?edit=${encodeURIComponent(id)}`;
+        }
+
+        async function deleteSelectedPeriodObligation(selectId) {
+            const id = document.getElementById(selectId)?.value;
+            if (!id || !confirm('¿Eliminar este compromiso?')) return;
+            obligations = obligations.filter(o => String(o.id) !== String(id));
+            await saveData();
+        }
+
+        function showPngPreviewModal(pages, baseTitle) {
+            const modal = document.getElementById('png-preview-modal');
+            const pagesContainer = document.getElementById('png-preview-pages');
+            const titleEl = document.getElementById('png-preview-title');
+            if (!modal || !pagesContainer) return;
+            lastGeneratedPages = pages;
+            if (titleEl) titleEl.textContent = `${baseTitle} (${pages.length} hoja(s) tamaño carta)`;
+            pagesContainer.innerHTML = '';
+            pages.forEach((p, idx) => {
+                const card = document.createElement('div');
+                card.className = 'w-full max-w-3xl bg-white border border-slate-300 rounded-xl p-3 shadow-sm space-y-2';
+                card.innerHTML = `
+                    <div class="flex justify-between items-center text-xs text-slate-600 px-1">
+                        <span class="font-semibold text-slate-800">Hoja ${idx + 1} de ${pages.length}</span>
+                        <a href="${p.dataUrl}" download="${escapeHtmlText(p.fileName)}" class="text-blue-600 hover:underline font-medium">Descargar esta hoja ↓</a>
+                    </div>
+                    <img src="${p.dataUrl}" alt="${escapeHtmlText(p.fileName)}" class="w-full h-auto border border-slate-200 bg-white block" />
+                `;
+                pagesContainer.appendChild(card);
+            });
+            modal.classList.remove('hidden');
+        }
+
+        function downloadCurrentPreviewPages() {
+            lastGeneratedPages.forEach((p, idx) => {
+                setTimeout(() => {
+                    const link = document.createElement('a');
+                    link.href = p.dataUrl;
+                    link.download = p.fileName;
+                    link.click();
+                }, idx * 200);
+            });
+        }
+
+        function closePngPreviewModal() {
+            document.getElementById('png-preview-modal')?.classList.add('hidden');
+        }
+
+        function downloadPeriodFilteredPng() {
+            const { filteredObs, periodLabel, groupText, clientText } = getFilteredPeriodObligations();
+            const totalPeriod = filteredObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
+            const canvas = document.createElement('canvas');
+            canvas.width = LETTER_WIDTH;
+            canvas.height = LETTER_HEIGHT;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, LETTER_WIDTH, LETTER_HEIGHT);
+            ctx.fillStyle = '#142842';
+            ctx.fillRect(0, 0, LETTER_WIDTH, 88);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 24px sans-serif';
+            ctx.fillText('LEGAL Y CONTABLE, S.C. — CONSULTA DE REGISTROS', 36, 52);
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 16px sans-serif';
+            ctx.fillText(`Periodo: ${periodLabel} · Grupo: ${groupText} · Cliente: ${clientText}`, 36, 130);
+
+            let y = 175;
+            filteredObs.slice(0, 32).forEach(o => {
+                if (y > LETTER_HEIGHT - 120) return;
+                ctx.font = '14px sans-serif';
+                ctx.fillStyle = '#0f172a';
+                ctx.fillText(`${o.clientName} | ${o.taxType} | ${o.status || 'Por pagar'}`, 36, y);
+                ctx.font = 'bold 14px monospace';
+                ctx.textAlign = 'right';
+                ctx.fillText(`Bs. ${o.amountStr || '0,00'}`, LETTER_WIDTH - 36, y);
+                ctx.textAlign = 'left';
+                y += 32;
+            });
+
+            ctx.font = 'bold 18px monospace';
+            ctx.fillText(`TOTAL: Bs. ${formatCurrency(totalPeriod)}`, 36, LETTER_HEIGHT - 55);
+
+            const slug = `Registros_${periodLabel.replace(/[^a-zA-Z0-9]+/g, '_')}`;
+            showPngPreviewModal([{ dataUrl: canvas.toDataURL('image/png'), fileName: `${slug}.png` }], `Registros - ${periodLabel}`);
+        }
+
+        function buildPeriodSubdivisionSectionHtml(titleText, itemsList, sectionKey) {
+            const byCompany = new Map();
+            itemsList.forEach(o => {
+                const matched = resolveMatchingClient(o.rif, o.clientName);
+                const compName = (matched?.name || o.clientName || 'Empresa sin nombre').trim();
+                const compRif = (o.rif || matched?.rif || '').trim();
+                const compGroup = (o.group || matched?.group || '').trim();
+                const mapKey = normalizeSearchText(compName) || compRif || String(o.id);
+                if (!byCompany.has(mapKey)) byCompany.set(mapKey, { clientName: compName, rif: compRif, group: compGroup, items: [] });
+                byCompany.get(mapKey).items.push(o);
+            });
+
+            const sortedCompanies = Array.from(byCompany.values()).sort((a, b) => a.clientName.localeCompare(b.clientName, 'es'));
+            const sectionTotal = itemsList.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
+
+            const bodyHtml = sortedCompanies.length === 0
+                ? `<div class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-500 italic">Sin registros en esta subdivisión.</div>`
+                : sortedCompanies.map((entry, idx) => {
+                    const selectId = `period-${sectionKey}-select-${idx}`;
+                    const payAllKey = `period-${sectionKey}-pay-all-${idx}`;
+                    const allIds = entry.items.map(it => it.id);
+                    periodObligationsCache.set(payAllKey, allIds);
+                    const pendingItems = entry.items.filter(it => it.status !== 'Pagado');
+                    const totalCompanyAmount = entry.items.reduce((acc, it) => acc + parseToNumber(it.amountStr), 0);
+
+                    const optionsHtml = entry.items.map(o => {
+                        const label = `${o.taxType} — Bs. ${o.amountStr || '0,00'}${o.dueDate ? ` · Vence ${formatDate(o.dueDate)}` : ''}${o.period ? ` · ${o.period}` : ''} [${o.status || 'Por pagar'}]`;
+                        return `<option value="${escapeHtmlText(String(o.id))}">${escapeHtmlText(label)}</option>`;
+                    }).join('');
+
+                    const metaBits = [entry.rif || '', entry.group || ''].filter(Boolean).join(' · ');
+                    const encName = encodeURIComponent(entry.clientName);
+                    const encRif = encodeURIComponent(entry.rif || '');
+                    const encIds = encodeURIComponent(JSON.stringify(allIds));
+
+                    return `
+                        <div class="bg-slate-50/90 border border-slate-200 rounded-xl px-3.5 py-2 flex flex-col lg:flex-row lg:items-center justify-between gap-2 text-xs min-w-0">
+                            <div class="min-w-0 lg:w-52 shrink-0 flex items-center justify-between lg:justify-start gap-2">
+                                <div class="min-w-0">
+                                    <span class="font-semibold text-slate-900 truncate block">${escapeHtmlText(entry.clientName)}</span>
+                                    ${metaBits ? `<span class="text-[10px] text-slate-500 font-mono truncate block">${escapeHtmlText(metaBits)}</span>` : ''}
+                                </div>
+                                <span class="text-[10px] bg-white text-slate-700 border border-slate-300 px-2 py-0.5 rounded-full font-mono shrink-0">${entry.items.length}</span>
+                            </div>
+
+                            <div class="flex-1 flex flex-wrap sm:flex-nowrap items-center gap-1.5 min-w-0">
+                                <select id="${selectId}" class="flex-1 min-w-0 bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition">
+                                    ${optionsHtml}
+                                </select>
+                                <span class="font-mono text-xs font-semibold text-slate-800 hidden xl:inline shrink-0">Bs. ${formatCurrency(totalCompanyAmount)}</span>
+                                <button type="button" onclick="sendEmailForCompanyInPeriod(decodeURIComponent('${encName}'), decodeURIComponent('${encRif}'), JSON.parse(decodeURIComponent('${encIds}')))" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-2.5 py-1.5 rounded-xl text-xs font-medium transition shrink-0">✉️ Email</button>
+                                <button type="button" onclick="togglePeriodPaidStatus(document.getElementById('${selectId}').value)" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition shrink-0">${sectionKey === 'paid' ? 'Reabrir' : 'Pagar'}</button>
+                                ${pendingItems.length > 0 ? `<button type="button" onclick="payAllPeriodCompanyObligations('${payAllKey}')" class="bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1.5 rounded-xl text-xs font-semibold transition shrink-0">Pagar todo${pendingItems.length > 1 ? ` (${pendingItems.length})` : ''}</button>` : ''}
+                                <button type="button" onclick="editSelectedPeriodObligation('${selectId}')" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-2 py-1.5 rounded-xl text-[11px] font-medium transition shrink-0">Editar</button>
+                                <button type="button" onclick="deleteSelectedPeriodObligation('${selectId}')" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-2 py-1.5 rounded-xl text-[11px] font-medium transition shrink-0">Borrar</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+            return `
+                <div class="space-y-1.5 pt-2 border-t border-slate-100 first:border-t-0 first:pt-0">
+                    <div class="flex justify-between items-center gap-2 text-xs">
+                        <span class="font-bold uppercase tracking-wider text-slate-800">${escapeHtmlText(titleText)} (${itemsList.length})</span>
+                        <span class="font-mono font-semibold text-slate-800">Bs. ${formatCurrency(sectionTotal)}</span>
+                    </div>
+                    <div class="space-y-1.5">${bodyHtml}</div>
+                </div>
+            `;
+        }
+
+        function handlePeriodQuery() {
+            populatePeriodFilters();
+            periodObligationsCache = new Map();
+            const container = document.getElementById('period-results');
+            if (!container) return;
+
+            const { selectedStatus, filteredObs, periodLabel, groupText, clientText } = getFilteredPeriodObligations();
+            const totalPeriod = filteredObs.reduce((acc, o) => acc + parseToNumber(o.amountStr), 0);
+            const porPagarList = filteredObs.filter(o => o.status !== 'Pagado');
+            const pagadoList = filteredObs.filter(o => o.status === 'Pagado');
+
+            const subdivisionsHtml = selectedStatus === 'POR_PAGAR'
+                ? buildPeriodSubdivisionSectionHtml('POR PAGAR', porPagarList, 'pending')
+                : selectedStatus === 'PAGADO'
+                    ? buildPeriodSubdivisionSectionHtml('PAGADO', pagadoList, 'paid')
+                    : `<div class="space-y-3">
+                        ${buildPeriodSubdivisionSectionHtml('POR PAGAR', porPagarList, 'pending')}
+                        ${buildPeriodSubdivisionSectionHtml('PAGADO', pagadoList, 'paid')}
+                    </div>`;
+
+            const titleSuffix = selectedStatus === 'POR_PAGAR'
+                ? ' · Por Pagar'
+                : selectedStatus === 'PAGADO'
+                    ? ' · Pagado'
+                    : ' · Todos';
+
+            renderShell({
+                pageId: 'registros',
+                title: `Consulta de Registros${titleSuffix}`,
+                subtitle: 'Consulta por año, mes, grupo y cliente subdividida en Por Pagar y Pagado'
+            });
+
+            container.innerHTML = `
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+                    <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-2.5">
+                        <div>
+                            <span class="font-bold text-slate-900 text-base block">${escapeHtmlText(periodLabel)}</span>
+                            <span class="text-[11px] text-slate-500">Grupo: <strong class="text-slate-700">${escapeHtmlText(groupText)}</strong> · Cliente: <strong class="text-slate-700">${escapeHtmlText(clientText)}</strong></span>
+                        </div>
+                        <button type="button" onclick="downloadPeriodFilteredPng()" class="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-medium transition shrink-0">Previsualizar PNG</button>
+                    </div>
+                    ${subdivisionsHtml}
+                    <div class="flex justify-between items-center text-slate-900 font-bold text-sm pt-2 border-t border-slate-200">
+                        <span class="text-slate-700 font-semibold">Total del periodo consultado</span>
+                        <span class="font-mono text-base text-slate-900">Bs. ${formatCurrency(totalPeriod)}</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        applyInitialStatusFromQuery();
+        handlePeriodQuery();
+        onDataUpdated(handlePeriodQuery);
+        loadFromFirebase();
+    </script>
+</body>
+</html>
