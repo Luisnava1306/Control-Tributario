@@ -229,7 +229,7 @@
         }
 
         function detectPeriodFromPdfText(text) {
-            const explicitPeriodMatch = String(text || '').match(/PER[IÍ]ODO\s*:?\s*(\d{1,2})\s*[\/-]\s*(202[4-9]|2030)/i);
+            const explicitPeriodMatch = String(text || '').match(/PER[IÍ]ODO[\s\S]{0,30}?(\d{1,2})\s*[\/-]\s*(202[4-9]|2030)/i);
             if (explicitPeriodMatch) {
                 const mmKey = explicitPeriodMatch[1].padStart(2, '0');
                 if (MONTH_NAMES_ES[mmKey]) {
@@ -237,9 +237,9 @@
                 }
             }
 
-            const rangeMatch = String(text || '').match(/\b\d{2}\/(\d{2})\/(202[4-9]|2030)\b/);
-            if (rangeMatch && MONTH_NAMES_ES[rangeMatch[1]]) {
-                return `${MONTH_NAMES_ES[rangeMatch[1]]} ${rangeMatch[2]}`;
+            const rangeMatch = String(text || '').match(/\b\d{2}\s*\/\s*(\d{2})\s*\/\s*(202[4-9]|2030)\b/);
+            if (rangeMatch && MONTH_NAMES_ES[rangeMatch[1].padStart(2, '0')]) {
+                return `${MONTH_NAMES_ES[rangeMatch[1].padStart(2, '0')]} ${rangeMatch[2]}`;
             }
 
             const norm = normalizeSearchText(text);
@@ -250,6 +250,14 @@
                 if (norm.includes(normalizeSearchText(monthName))) {
                     return `${monthName} ${year}`;
                 }
+            }
+            return '';
+        }
+
+        function extractDueDateFromPdfText(text) {
+            const labelMatch = String(text || '').match(/(?:FECHA\s*VENCIMIENTO|Fecha\s+de\s+vencimiento|PAGUE\s+ANTES\s+DEL)[\s\S]{0,45}?(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})/i);
+            if (labelMatch) {
+                return parseDateToIso(labelMatch[1]);
             }
             return '';
         }
@@ -369,7 +377,6 @@
             const upperFile = String(fileName || '').toUpperCase();
             const notes = [];
 
-            // 1. RIF (excluyendo el RIF institucional del IVSS G-20004076-9)
             let rif = '';
             const rifMatches = Array.from(upper.matchAll(/\b([JVGECP])-?(\d{7,9})-?(\d)\b|\b([JVGECP])(\d{8,10})\b/g));
             for (const m of rifMatches) {
@@ -380,7 +387,6 @@
                 break;
             }
 
-            // 2. Razón social
             let clientName = '';
             const nameMatch = text.match(/(?:Nombre o raz[oó]n social|Nombre del Empleador):\s*([A-ZÁÉÍÓÚÑС0-9.,&\s-]+?)(?=\s+(?:SEDEBAT|SEDEMAT|IMSEDEMAT|Fecha:|C\.I\.|RIF:|N°\s*R\.?I\.?F\.?|N°\s*DECLARACI[OÓ]N|PER[IÍ]ODO|ESTADO:|N°\s*de\s*Trabajadores|Representante))/i);
             if (nameMatch) {
@@ -390,23 +396,16 @@
                 if (corpMatch) clientName = corpMatch[1].replace(/С/g, 'C').trim();
             }
 
-            // 3. Fecha de vencimiento
-            let dueDateIso = '';
-            const dueMatch = text.match(/(?:FECHA\s*VENCIMIENTO|Fecha\s+de\s+vencimiento|PAGUE\s+ANTES\s+DEL)\s*:?\s*(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})/i);
-            if (dueMatch) {
-                dueDateIso = parseDateToIso(dueMatch[1]);
-            }
+            const dueDateIso = extractDueDateFromPdfText(text);
             if (!dueDateIso) {
                 notes.push('Vencimiento no indicado en el PDF');
             }
 
-            // 4. Conceptos múltiples si es deuda municipal con varios renglones
             const concepts = extractMunicipalDebtConcepts(text, dueDateIso);
             if (concepts.length > 1) {
                 notes.push(`Se detectaron ${concepts.length} conceptos en el PDF`);
             }
 
-            // 5. Categoría e Impuesto (validando también el nombre del archivo como apoyo)
             const ivssFlag = isIvssDocument(upper) || /IVSS|SSO/.test(upperFile);
             const defaultCat = ivssFlag
                 ? 'Parafiscales'
@@ -421,7 +420,6 @@
             let category = concepts[0]?.category || mappedTax.category;
             let taxType = concepts[0]?.taxType || mappedTax.taxType;
 
-            // 6. Período
             let period = concepts[0]?.period || detectPeriodFromPdfText(text);
             if (!period && upperFile) {
                 const filePeriod = upperFile.match(/PERIODO\s*(\d{1,2})[-_](202[4-9]|2030)/i);
@@ -430,7 +428,6 @@
                 }
             }
 
-            // 7. Monto
             let amountStr = concepts[0]?.amountStr || '';
             if (!amountStr) {
                 const ivssCargosMatch = text.match(/TOTALES\s+CARGOS\s+ACTUALES[\s\S]{0,120}?APORTES\s+([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i)
