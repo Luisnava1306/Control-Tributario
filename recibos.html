@@ -20,6 +20,7 @@
             }
         }
     </script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
     <style>
         .rel-sheet {
             background: #ffffff;
@@ -40,13 +41,31 @@
         .rel-banner {
             background: linear-gradient(108deg, #0b2545 0%, #13315c 64%, #1e4e79 64.2%, #134074 100%);
             color: #ffffff;
-            padding: 18px 26px;
+            padding: 16px 24px;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 16px;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
+        }
+
+        .rel-brand-wrap {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .rel-logo-box {
+            width: 42px;
+            height: 42px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
         }
 
         .rel-meta-grid {
@@ -275,8 +294,8 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
                         <span id="rel-summary-hint" class="text-[11px] text-slate-500">Formato carta · Desglose por empresa, subtotales por categoría y total general.</span>
                         <div class="flex flex-wrap gap-2">
-                            <button type="button" onclick="copyRelationSummaryText()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 px-3.5 py-2 rounded-xl text-xs font-semibold transition">
-                                📋 Copiar resumen
+                            <button type="button" id="btn-download-png" onclick="downloadRelationPng()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition">
+                                🖼️ Descargar PNG
                             </button>
                             <button type="button" onclick="window.print()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-semibold transition">
                                 🖨️ Imprimir / Guardar PDF
@@ -293,6 +312,19 @@
     <script src="js/core.js"></script>
     <script src="js/nav.js"></script>
     <script>
+        function getBrandLogoMarkup() {
+            return `
+                <div class="rel-logo-box" aria-hidden="true">
+                    <svg width="28" height="28" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="3" y="3" width="30" height="30" rx="7" fill="#0F294A" stroke="#38BDF8" stroke-width="1.5"/>
+                        <path d="M10 9.5V26.5H20.5" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M16 14.5H23.5C25.4 14.5 26.8 15.7 26.8 17.5C26.8 19.3 25.4 20.5 23.5 20.5H16V14.5Z" stroke="#FBBF24" stroke-width="2.2" stroke-linejoin="round"/>
+                        <path d="M16 20.5H24.2C26.2 20.5 27.6 21.8 27.6 23.6C27.6 25.4 26.2 26.5 24.2 26.5H16V20.5Z" stroke="#FBBF24" stroke-width="2.2" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+            `;
+        }
+
         function parseAmountToNumber(val) {
             if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
             const raw = String(val || '').trim();
@@ -530,11 +562,14 @@
                 `;
 
             return `
-                <article class="rel-sheet">
+                <article id="relation-sheet-capture" class="rel-sheet">
                     <div>
                         <div class="rel-banner">
-                            <div class="text-lg sm:text-xl font-extrabold tracking-tight uppercase">
-                                LEGAL Y CONTABLE, S.C.
+                            <div class="rel-brand-wrap">
+                                ${getBrandLogoMarkup()}
+                                <div class="text-lg sm:text-xl font-extrabold tracking-tight uppercase">
+                                    LEGAL Y CONTABLE, S.C.
+                                </div>
                             </div>
                             <div class="text-right leading-tight">
                                 <div class="text-sm sm:text-base font-extrabold tracking-wide uppercase">RELACIÓN DE</div>
@@ -708,50 +743,50 @@
             }
         }
 
-        async function copyRelationSummaryText() {
-            const mode = document.getElementById('rel-mode')?.value || 'group';
-            const targetValue = document.getElementById('rel-target')?.value || '';
-            const periodValue = document.getElementById('rel-period')?.value || 'ALL';
-            const statusValue = document.getElementById('rel-status')?.value || 'ALL';
-            const controlCode = ensureControlCode();
+        async function downloadRelationPng() {
+            const targetEl = document.getElementById('relation-sheet-capture');
+            const btn = document.getElementById('btn-download-png');
+            const hint = document.getElementById('rel-summary-hint');
 
-            const data = buildRelationData({
-                mode,
-                targetValue,
-                periodValue,
-                statusValue,
-                controlCode
-            });
+            if (!targetEl || typeof html2canvas !== 'function') {
+                if (hint) hint.textContent = 'No se pudo inicializar el exportador de PNG.';
+                return;
+            }
 
-            const lines = [
-                `LEGAL Y CONTABLE, S.C. — RELACIÓN DE OBLIGACIONES`,
-                `Control: ${data.controlCode} | Período: ${data.periodLabel}`,
-                `${data.headerTitleLabel} ${data.headerTitleValue}`,
-                ``
-            ];
-
-            data.companies.forEach(c => {
-                if (mode === 'group') {
-                    lines.push(`• Empresa: ${c.companyName}${c.rif ? ` (${c.rif})` : ''}`);
-                }
-                c.items.forEach(it => {
-                    lines.push(`  - ${it.obligation} (${it.category} · Vence ${it.dueDate} · ${it.status}): Bs. ${formatBsAmount(it.amount)}`);
-                });
-                lines.push(`  ${mode === 'group' ? 'Subtotal Empresa' : 'Subtotal Cliente'}: Bs. ${formatBsAmount(c.total)}`);
-                lines.push(``);
-            });
-
-            lines.push(`TOTAL GRUPO SENIAT: Bs. ${formatBsAmount(data.totals.seniat)}`);
-            lines.push(`TOTAL GRUPO MUNICIPAL: Bs. ${formatBsAmount(data.totals.municipal)}`);
-            lines.push(`TOTAL GRUPO PARAFISCALES: Bs. ${formatBsAmount(data.totals.parafiscales)}`);
-            lines.push(`TOTAL GENERAL: Bs. ${formatBsAmount(data.totals.general)}`);
+            const prevLabel = btn ? btn.textContent : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = '⏳ Generando PNG...';
+            }
 
             try {
-                await navigator.clipboard.writeText(lines.join('\n'));
-                const hint = document.getElementById('rel-summary-hint');
-                if (hint) hint.textContent = 'Resumen copiado al portapapeles.';
-            } catch (e) {
-                console.error(e);
+                const canvas = await html2canvas(targetEl, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff'
+                });
+
+                const targetName = (document.getElementById('rel-target')?.value || 'Relacion')
+                    .replace(/[^a-zA-Z0-9_-]+/g, '_')
+                    .replace(/^_+|_+$/g, '');
+                const periodSlug = (document.getElementById('rel-period')?.value || 'Periodo')
+                    .replace(/[^a-zA-Z0-9_-]+/g, '_')
+                    .replace(/^_+|_+$/g, '');
+
+                const link = document.createElement('a');
+                link.download = `Relacion_${targetName || 'Obligaciones'}_${periodSlug || 'General'}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+
+                if (hint) hint.textContent = `PNG descargado: ${link.download}`;
+            } catch (err) {
+                console.error(err);
+                if (hint) hint.textContent = 'Error al generar el PNG. Intenta nuevamente.';
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = prevLabel || '🖼️ Descargar PNG';
+                }
             }
         }
 
