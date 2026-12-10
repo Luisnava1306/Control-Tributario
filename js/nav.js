@@ -20,6 +20,8 @@ const NAV_ITEMS = [
     { id: 'alertas', href: 'alertas.html', icon: '⚠️', label: 'Alertas', clientAllowed: true }
 ];
 
+let adminProfilesCache = {};
+
 function getActiveSubdivisionStatus() {
     const el = document.getElementById('filter-period-status');
     if (el && el.value) return el.value;
@@ -52,17 +54,8 @@ function selectNavSubdivision(statusVal) {
 }
 
 function getScopedClientsForNav() {
-    if (typeof isClientRole === 'function' && isClientRole()) {
-        const allowedIds = new Set((currentUserProfile?.allowedClientIds || []).map(String));
-        const allowedRifs = new Set((currentUserProfile?.allowedRifs || []).map(normalizeRifKey).filter(Boolean));
-        const groupTarget = currentUserProfile?.groupName ? normalizeSearchText(currentUserProfile.groupName) : '';
-
-        return (Array.isArray(clients) ? clients : []).filter(c => {
-            const matchId = allowedIds.has(String(c.id));
-            const matchRif = allowedRifs.has(normalizeRifKey(c.rif));
-            const matchGroup = groupTarget && normalizeSearchText(c.group || '') === groupTarget;
-            return matchId || matchRif || matchGroup;
-        });
+    if (typeof getAllowedClientsList === 'function') {
+        return getAllowedClientsList();
     }
     return Array.isArray(clients) ? clients : [];
 }
@@ -103,8 +96,190 @@ function renderClientScopeBoxHtml() {
     `;
 }
 
+function ensureUserAccessModalDom() {
+    if (document.getElementById('lc-user-access-modal')) return;
+    const modal = document.createElement('div');
+    modal.id = 'lc-user-access-modal';
+    modal.className = 'hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4';
+    modal.innerHTML = `
+        <div class="w-full max-w-2xl bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+                <div>
+                    <h3 class="text-sm font-bold text-slate-900">Gestión de Usuarios y Accesos</h3>
+                    <p class="text-[11px] text-slate-500">Aprueba cuentas nuevas y asigna el grupo o las empresas visibles para cada cliente.</p>
+                </div>
+                <button type="button" onclick="closeUserAccessModal()" class="text-slate-500 hover:text-slate-800 text-sm font-semibold px-2 py-1 rounded-lg">✕</button>
+            </div>
+            <div id="lc-user-access-body" class="p-5 overflow-y-auto space-y-4 text-xs">
+                <p class="text-slate-500">Cargando usuarios...</p>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modal);
+}
+
+function closeUserAccessModal() {
+    const modal = document.getElementById('lc-user-access-modal');
+    if (modal) modal.classList.add('hidden');
+}
+
+async function openUserAccessModal() {
+    if (currentUserProfile?.role !== 'admin') return;
+    ensureUserAccessModalDom();
+    const modal = document.getElementById('lc-user-access-modal');
+    const body = document.getElementById('lc-user-access-body');
+    if (modal) modal.classList.remove('hidden');
+    if (body) body.innerHTML = `<p class="text-slate-500">Cargando perfiles de usuario...</p>`;
+
+    try {
+        await refreshSessionTokenIfNeeded();
+        const res = await fetch(buildDbUrl('/userProfiles.json'));
+        const data = res.ok ? await res.json() : {};
+        adminProfilesCache = data && typeof data === 'object' ? data : {};
+        renderUserAccessList();
+    } catch (err) {
+        if (body) body.innerHTML = `<p class="text-red-600">No se pudieron cargar los usuarios.</p>`;
+    }
+}
+
+function renderUserAccessList() {
+    const body = document.getElementById('lc-user-access-body');
+    if (!body) return;
+
+    const entries = Object.entries(adminProfilesCache || {});
+    if (entries.length === 0) {
+        body.innerHTML = `<p class="text-slate-500">No hay usuarios registrados en <code>userProfiles</code>.</p>`;
+        return;
+    }
+
+    const groupOptions = (Array.isArray(groups) ? groups : [])
+        .map(g => `<option value="${escapeHtmlText(g.name || '')}">${escapeHtmlText(g.name || 'Grupo')}</option>`)
+        .join('');
+
+    const allClients = Array.isArray(clients) ? clients : [];
+
+    body.innerHTML = entries.map(([uid, prof]) => {
+        const role = prof?.role || 'pending';
+        const username = prof?.username || '(sin usuario)';
+        const email = prof?.email || '';
+        const reqComp = prof?.requestedCompany || '';
+        const currentGroup = prof?.groupName || '';
+        const allowedIds = new Set((prof?.allowedClientIds || []).map(String));
+        const allowedRifs = new Set((prof?.allowedRifs || []).map(normalizeRifKey));
+
+        const badgeCls = role === 'pending'
+            ? 'bg-amber-50 text-amber-800 border-amber-200'
+            : role === 'client'
+                ? 'bg-blue-50 text-blue-800 border-blue-200'
+                : 'bg-emerald-50 text-emerald-800 border-emerald-200';
+
+        const clientCheckboxes = allClients.map(c => {
+            const checked = allowedIds.has(String(c.id)) || (c.rif && allowedRifs.has(normalizeRifKey(c.rif)));
+            return `
+                <label class="flex items-center gap-2 py-1 px-2 rounded-lg hover:bg-slate-50 cursor-pointer">
+                    <input type="checkbox" data-uid="${escapeHtmlText(uid)}" data-cid="${escapeHtmlText(String(c.id))}" data-crif="${escapeHtmlText(normalizeRifKey(c.rif))}" ${checked ? 'checked' : ''} class="lc-access-client-chk rounded border-slate-300" />
+                    <span class="truncate text-slate-800">${escapeHtmlText(c.name)}</span>
+                    <span class="text-[10px] text-slate-400 shrink-0">${escapeHtmlText(c.rif || '')}</span>
+                </label>
+            `;
+        }).join('');
+
+        return `
+            <div class="border border-slate-200 rounded-xl p-4 space-y-3 bg-white">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <div class="font-bold text-slate-900 flex items-center gap-2">
+                            <span>${escapeHtmlText(username)}</span>
+                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${badgeCls}">${escapeHtmlText(role)}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-500">${escapeHtmlText(email)} · UID: <span class="font-mono text-[10px]">${escapeHtmlText(uid)}</span></div>
+                        ${reqComp ? `<div class="text-[11px] text-slate-700 mt-0.5">Solicitó acceso para: <strong>${escapeHtmlText(reqComp)}</strong></div>` : ''}
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-700 mb-1">Rol asignado</label>
+                        <select id="lc-role-${escapeHtmlText(uid)}" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs">
+                            <option value="pending" ${role === 'pending' ? 'selected' : ''}>Pendiente (bloqueado)</option>
+                            <option value="client" ${role === 'client' ? 'selected' : ''}>Cliente (solo lectura)</option>
+                            <option value="staff" ${role === 'staff' ? 'selected' : ''}>Asistente / Staff</option>
+                            <option value="admin" ${role === 'admin' ? 'selected' : ''}>Administrador</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-700 mb-1">Grupo corporativo (opcional)</label>
+                        <select id="lc-group-${escapeHtmlText(uid)}" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs">
+                            <option value="">-- Sin grupo específico --</option>
+                            ${groupOptions}
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="text-[11px] font-medium text-slate-700 mb-1">Empresas habilitadas (${allClients.length} disponibles)</div>
+                    <div class="max-h-36 overflow-y-auto border border-slate-200 rounded-xl p-2 grid grid-cols-1 sm:grid-cols-2 gap-1">
+                        ${clientCheckboxes || '<span class="text-slate-400">No hay clientes registrados aún.</span>'}
+                    </div>
+                </div>
+
+                <div class="flex justify-end">
+                    <button type="button" onclick="saveUserAccessProfile('${escapeHtmlText(uid)}')" class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-1.5 rounded-xl text-xs transition">
+                        Guardar acceso
+                    </button>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    entries.forEach(([uid, prof]) => {
+        const gSel = document.getElementById(`lc-group-${uid}`);
+        if (gSel && prof?.groupName) gSel.value = prof.groupName;
+    });
+}
+
+async function saveUserAccessProfile(uid) {
+    if (currentUserProfile?.role !== 'admin') return;
+    const roleEl = document.getElementById(`lc-role-${uid}`);
+    const groupEl = document.getElementById(`lc-group-${uid}`);
+    const checkboxes = Array.from(document.querySelectorAll(`.lc-access-client-chk[data-uid="${uid}"]`));
+
+    const allowedClientIds = [];
+    const allowedRifs = [];
+    checkboxes.forEach(chk => {
+        if (chk.checked) {
+            if (chk.dataset.cid) allowedClientIds.push(chk.dataset.cid);
+            if (chk.dataset.crif) allowedRifs.push(chk.dataset.crif);
+        }
+    });
+
+    const prev = adminProfilesCache[uid] || {};
+    const updated = {
+        ...prev,
+        role: roleEl?.value || 'pending',
+        groupName: groupEl?.value || '',
+        allowedClientIds,
+        allowedRifs
+    };
+
+    try {
+        await refreshSessionTokenIfNeeded();
+        const res = await fetch(buildDbUrl(`/userProfiles/${encodeURIComponent(uid)}.json`), {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(updated)
+        });
+        if (!res.ok) throw new Error('Error guardando perfil');
+        adminProfilesCache[uid] = updated;
+        alert(`Acceso actualizado para ${updated.username || uid} (${updated.role}).`);
+    } catch (err) {
+        alert('No se pudo guardar el acceso del usuario.');
+    }
+}
+
 function renderShell({ pageId, title, subtitle }) {
     const isClient = typeof isClientRole === 'function' && isClientRole();
+    const isAdmin = currentUserProfile?.role === 'admin';
     const currentItem = NAV_ITEMS.find(n => n.id === pageId);
 
     if (isClient && currentItem && currentItem.clientAllowed === false) {
@@ -181,6 +356,11 @@ function renderShell({ pageId, title, subtitle }) {
                     <div data-sync-label class="text-[11px] text-slate-700 font-medium bg-white border border-slate-200 px-3 py-2 rounded-xl text-center">
                         ☁️ Sincronizado con Firebase
                     </div>
+                    ${isAdmin ? `
+                        <button type="button" onclick="openUserAccessModal()" class="w-full bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-xl text-[11px] font-medium transition text-center">
+                            🔐 Accesos / Clientes
+                        </button>
+                    ` : ''}
                     ${isClient ? '' : `
                         <div class="grid grid-cols-2 gap-1.5">
                             <button type="button" onclick="exportBackupJson()" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-2 py-1.5 rounded-lg text-[10px] font-medium transition text-center">
@@ -211,6 +391,11 @@ function renderShell({ pageId, title, subtitle }) {
                 </div>
             </div>
             <div class="flex items-center gap-2">
+                ${isAdmin ? `
+                    <button type="button" onclick="openUserAccessModal()" class="bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-xl text-xs font-medium transition">
+                        🔐 Accesos
+                    </button>
+                ` : ''}
                 ${pageId === 'menu'
                     ? `
                         <span data-sync-label class="text-[11px] text-slate-700 font-medium bg-white border border-slate-200 px-3 py-1.5 rounded-xl">☁️ Sincronizado con Firebase</span>
