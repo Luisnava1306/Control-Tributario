@@ -505,7 +505,7 @@
 
             const amountRegex = /\b([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})\b/g;
 
-            const isaeBlockMatch = joined.match(/Declaraci[oó]n\s*#?\d*\s*ISAE([\s\S]{0,240}?)(?=solvencia|tasa|servicio\s+de\s+aseo|servicio\s+de\s+gas|total\s+adeudado|$)/i);
+            const isaeBlockMatch = joined.match(/Declaraci[oó]n\s*#?\d*\s*ISAE([\s\S]{0,240}?)(?=Impuesto\s*#?\d*\s*por\s*Publicidad|Publicidad|Tasa\s+por\s+solvencia|solvencia|tasa|Servicio\s+de\s+aseo|Servicio\s+de\s+gas|Total\s+adeudado|$)/i);
             if (isaeBlockMatch) {
                 const blockBody = isaeBlockMatch[1];
                 const per = detectPeriodFromSnippet(blockBody, fallbackYear) || docPeriodFallback;
@@ -525,7 +525,27 @@
                 }
             }
 
-            const solvenciaBlockMatch = joined.match(/(?:Tasa\s+por\s+solvencia|solvencia\s+sobre\s+declaraci[oó]n|\bsolvencia\b)([\s\S]{0,240}?)(?=Total\s+adeudado|$)/i);
+            const publicidadBlockMatch = joined.match(/(?:Impuesto\s*#?\d*\s*por\s*Publicidad(?:\s+Comercial)?|Publicidad\s+Comercial|Publicidad\s+y\s+Propaganda|\bPublicidad\b)([\s\S]{0,180}?)(?=Declaraci[oó]n|ISAE|Tasa\s+por\s+solvencia|solvencia|Servicio\s+de\s+aseo|Servicio\s+de\s+gas|Total\s+adeudado|$)/i);
+            if (publicidadBlockMatch) {
+                const blockBody = publicidadBlockMatch[1];
+                const per = detectPeriodFromSnippet(blockBody, fallbackYear) || docPeriodFallback;
+                const matches = Array.from(blockBody.matchAll(amountRegex));
+                if (matches.length > 0) {
+                    const amt = normalizeAmountValue(matches[matches.length - 1][1]);
+                    if (amt) {
+                        concepts.push({
+                            label: `Publicidad y Propaganda${per ? ` - ${per}` : ''} (Bs. ${amt})`,
+                            category: 'Impuestos Municipales',
+                            taxType: 'Publicidad y Propaganda',
+                            period: per,
+                            dueDateIso: defaultDueDateIso,
+                            amountStr: amt
+                        });
+                    }
+                }
+            }
+
+            const solvenciaBlockMatch = joined.match(/(?:Tasa\s+por\s+solvencia|solvencia\s+sobre\s+declaraci[oó]n|\bsolvencia\b)([\s\S]{0,200}?)(?=Declaraci[oó]n|ISAE|Impuesto\s*#?\d*\s*por\s*Publicidad|Publicidad|Servicio\s+de\s+aseo|Servicio\s+de\s+gas|Total\s+adeudado|$)/i);
             if (solvenciaBlockMatch) {
                 const matches = Array.from(solvenciaBlockMatch[1].matchAll(amountRegex));
                 if (matches.length > 0) {
@@ -543,7 +563,7 @@
                 }
             }
 
-            const aseoBlockMatch = joined.match(/Servicio\s+de\s+aseo([\s\S]{0,220}?)(?=Declaraci[oó]n|solvencia|tasa|Servicio\s+de\s+gas|Total\s+adeudado|$)/i);
+            const aseoBlockMatch = joined.match(/Servicio\s+de\s+aseo([\s\S]{0,180}?)(?=Declaraci[oó]n|ISAE|Impuesto\s*#?\d*\s*por\s*Publicidad|Publicidad|solvencia|tasa|Servicio\s+de\s+gas|Total\s+adeudado|$)/i);
             if (aseoBlockMatch) {
                 const per = detectPeriodFromSnippet(aseoBlockMatch[1], fallbackYear) || docPeriodFallback;
                 const matches = Array.from(aseoBlockMatch[1].matchAll(amountRegex));
@@ -562,7 +582,7 @@
                 }
             }
 
-            const gasBlockMatch = joined.match(/Servicio\s+de\s+gas([\s\S]{0,220}?)(?=Declaraci[oó]n|solvencia|tasa|Servicio\s+de\s+aseo|Total\s+adeudado|$)/i);
+            const gasBlockMatch = joined.match(/Servicio\s+de\s+gas([\s\S]{0,180}?)(?=Declaraci[oó]n|ISAE|Impuesto\s*#?\d*\s*por\s*Publicidad|Publicidad|solvencia|tasa|Servicio\s+de\s+aseo|Total\s+adeudado|$)/i);
             if (gasBlockMatch) {
                 const per = detectPeriodFromSnippet(gasBlockMatch[1], fallbackYear) || docPeriodFallback;
                 const matches = Array.from(gasBlockMatch[1].matchAll(amountRegex));
