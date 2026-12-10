@@ -1,4 +1,6 @@
 const FIREBASE_URL = "https://control-tributario-e5840-default-rtdb.firebaseio.com";
+const FIREBASE_API_KEY = "AIzaSyACV_4Su5ywqi6B6_LRa7nHPMnpXGFOUNs";
+const FIREBASE_AUTH_DOMAIN = "control-tributario-e5840.firebaseapp.com";
 const COMPANY_LOGO_DATA_URL = "";
 
 const TAXPAYER_SPNE = "SPNE - Sujeto Pasivo No Especial";
@@ -134,6 +136,24 @@ let obligations = JSON.parse(localStorage.getItem('lc_obligations_native')) || [
 let isInitialCloudLoaded = false;
 const dataListeners = [];
 
+let authSession = {
+    uid: null,
+    email: '',
+    idToken: '',
+    refreshToken: '',
+    expiresAt: 0
+};
+
+let currentUserProfile = {
+    uid: null,
+    email: '',
+    role: 'admin',
+    groupName: '',
+    allowedClientIds: [],
+    allowedRifs: [],
+    selectedClientFilter: 'ALL'
+};
+
 function onDataUpdated(fn) {
     if (typeof fn === 'function') dataListeners.push(fn);
 }
@@ -185,6 +205,18 @@ function normalizeSearchText(str) {
         .replace(/[^a-z0-9&]/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
+}
+
+function normalizeRifKey(rif) {
+    return String(rif || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+function isClientRole() {
+    return currentUserProfile.role === 'client';
+}
+
+function isStaffRole() {
+    return currentUserProfile.role === 'admin' || currentUserProfile.role === 'staff';
 }
 
 function normalizeTaxpayerType(val) {
@@ -390,10 +422,194 @@ function saveToLocalStorage() {
     localStorage.setItem('lc_obligations_native', JSON.stringify(obligations));
 }
 
+function buildDbUrl(pathWithJson) {
+    const cleanPath = pathWithJson.startsWith('/') ? pathWithJson : `/${pathWithJson}`;
+    const sep = cleanPath.includes('?') ? '&' : '?';
+    const tokenPart = authSession.idToken ? `${sep}auth=${encodeURIComponent(authSession.idToken)}` : '';
+    return `${FIREBASE_URL}${cleanPath}${tokenPart}`;
+}
+
+async function refreshSessionTokenIfNeeded() {
+    if (!authSession.refreshToken || !FIREBASE_API_KEY) return;
+    if (authSession.expiresAt && Date.now() < authSession.expiresAt - 60000) return;
+
+    try {
+        const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(FIREBASE_API_KEY)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(authSession.refreshToken)}`
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.id_token) {
+            authSession.idToken = data.id_token;
+            authSession.refreshToken = data.refresh_token || authSession.refreshToken;
+            authSession.uid = data.user_id || authSession.uid;
+            authSession.expiresAt = Date.now() + (Number(data.expires_in || 3600) * 1000);
+            sessionStorage.setItem('lc_auth_session', JSON.stringify(authSession));
+        }
+    } catch (err) {
+        console.warn("No se pudo refrescar el token de sesión:", err);
+    }
+}
+
+async function fetchUserProfile(uid) {
+    if (!uid) return null;
+    await refreshSessionTokenIfNeeded();
+    const res = await fetch(buildDbUrl(`/userProfiles/${encodeURIComponent(uid)}.json`));
+    if (!res.ok) return null;
+    return await res.json();
+}
+
+function applyUserProfile(userInfo, profileData = {}) {
+    currentUserProfile = {
+        uid: userInfo?.uid || null,
+        email: userInfo?.email || '',
+        role: profileData?.role || 'client',
+        groupName: profileData?.groupName || '',
+        allowedClientIds: Array.isArray(profileData?.allowedClientIds) ? profileData.allowedClientIds.map(String) : [],
+        allowedRifs: Array.isArray(profileData?.allowedRifs) ? profileData.allowedRifs.map(normalizeRifKey).filter(Boolean) : [],
+        selectedClientFilter: 'ALL'
+    };
+}
+
+function ensureAuthGateDom() {
+    if (document.getElementById('lc-auth-gate')) return;
+    const gate = document.createElement('div');
+    gate.id = 'lc-auth-gate';
+    gate.className = 'hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4';
+    gate.innerHTML = `
+        <div class="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-xl p-6 space-y-4">
+            <div class="flex flex-col items-center text-center space-y-1">
+                <div class="brand-logo-slot mb-1"></div>
+                <h2 class="text-base font-bold text-slate-900">Iniciar sesión</h2>
+                <p class="text-xs text-slate-500">Acceso a Control Tributario · Legal &amp; Contable.</p>
+            </div>
+            <form id="lc-login-form" onsubmit="handleLoginSubmit(event)" class="space-y-3 text-sm">
+                <div>
+                    <label for="lc-login-email" class="block text-xs font-medium text-slate-700 mb-1">Correo electrónico</label>
+                    <input id="lc-login-email" type="email" required autocomplete="username" placeholder="correo@empresa.com" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs focus:border-blue-600 focus:outline-none" />
+                </div>
+                <div>
+                    <label for="lc-login-password" class="block text-xs font-medium text-slate-700 mb-1">Contraseña</label>
+                    <input id="lc-login-password" type="password" required autocomplete="current-password" placeholder="••••••••" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs focus:border-blue-600 focus:outline-none" />
+                </div>
+                <p id="lc-login-error" class="hidden text-xs text-red-600 font-medium"></p>
+                <button id="lc-login-submit" type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-xl text-xs transition">
+                    Entrar al sistema
+                </button>
+            </form>
+        </div>
+    `;
+    document.body.appendChild(gate);
+    mountBrandLogos();
+}
+
+function showAuthGate(errorMsg = '') {
+    ensureAuthGateDom();
+    const gate = document.getElementById('lc-auth-gate');
+    const errEl = document.getElementById('lc-login-error');
+    if (errEl) {
+        errEl.textContent = errorMsg || '';
+        errEl.classList.toggle('hidden', !errorMsg);
+    }
+    if (gate) gate.classList.remove('hidden');
+}
+
+function hideAuthGate() {
+    const gate = document.getElementById('lc-auth-gate');
+    if (gate) gate.classList.add('hidden');
+}
+
+async function handleLoginSubmit(e) {
+    e.preventDefault();
+    const emailInput = document.getElementById('lc-login-email');
+    const passInput = document.getElementById('lc-login-password');
+    const submitBtn = document.getElementById('lc-login-submit');
+    const errEl = document.getElementById('lc-login-error');
+
+    const email = (emailInput?.value || '').trim();
+    const password = passInput?.value || '';
+
+    try {
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Verificando...';
+        }
+        if (errEl) errEl.classList.add('hidden');
+
+        const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(FIREBASE_API_KEY)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password, returnSecureToken: true })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            throw new Error(data?.error?.message || 'Credenciales inválidas');
+        }
+
+        authSession = {
+            uid: data.localId,
+            email: data.email || email,
+            idToken: data.idToken,
+            refreshToken: data.refreshToken || '',
+            expiresAt: Date.now() + (Number(data.expiresIn || 3600) * 1000)
+        };
+        sessionStorage.setItem('lc_auth_session', JSON.stringify(authSession));
+
+        const profileData = await fetchUserProfile(authSession.uid);
+        applyUserProfile(authSession, profileData || { role: 'client' });
+        hideAuthGate();
+        await loadFromFirebase();
+    } catch (err) {
+        if (errEl) {
+            errEl.textContent = 'No se pudo iniciar sesión. Revisa correo y contraseña.';
+            errEl.classList.remove('hidden');
+        }
+    } finally {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Entrar al sistema';
+        }
+    }
+}
+
+function logoutUser() {
+    authSession = { uid: null, email: '', idToken: '', refreshToken: '', expiresAt: 0 };
+    sessionStorage.removeItem('lc_auth_session');
+    applyUserProfile(null, { role: 'client' });
+    showAuthGate();
+}
+
+async function initAuthAndData() {
+    try {
+        const rawSaved = sessionStorage.getItem('lc_auth_session');
+        if (rawSaved) {
+            const parsed = JSON.parse(rawSaved);
+            if (parsed?.idToken && parsed?.uid) {
+                authSession = parsed;
+                await refreshSessionTokenIfNeeded();
+                const profileData = await fetchUserProfile(authSession.uid);
+                if (profileData) {
+                    applyUserProfile(authSession, profileData);
+                    hideAuthGate();
+                    await loadFromFirebase();
+                    return;
+                }
+            }
+        }
+    } catch (err) {
+        console.warn("Sesión previa no válida:", err);
+    }
+
+    showAuthGate();
+}
+
 async function loadFromFirebase() {
     try {
         setSyncLabel("🔄 Cargando datos de Firebase...");
-        const res = await fetch(`${FIREBASE_URL}/data.json`);
+        await refreshSessionTokenIfNeeded();
+        const res = await fetch(buildDbUrl('/data.json'));
         if (res.ok) {
             const remoteData = await res.json();
             if (remoteData) {
@@ -422,83 +638,17 @@ async function loadFromFirebase() {
 async function saveData() {
     saveToLocalStorage();
     notifyDataUpdated();
+    if (isClientRole()) {
+        console.warn("Modo de solo lectura activo para rol cliente.");
+        return;
+    }
     try {
         setSyncLabel("🔄 Sincronizando...");
+        await refreshSessionTokenIfNeeded();
         if (!isInitialCloudLoaded) {
-            const checkRes = await fetch(`${FIREBASE_URL}/data.json`);
+            const checkRes = await fetch(buildDbUrl('/data.json'));
             if (checkRes.ok) {
                 const remote = await checkRes.json();
                 if (remote) {
                     const localClientIds = new Set(clients.map(c => String(c.id)));
-                    const localObIds = new Set(obligations.map(o => String(o.id)));
-                    const localGroupIds = new Set(groups.map(g => String(g.id)));
-                    if (Array.isArray(remote.groups)) {
-                        remote.groups.forEach(rg => { if (!localGroupIds.has(String(rg.id))) groups.push(rg); });
-                    }
-                    if (Array.isArray(remote.clients)) {
-                        remote.clients.forEach(rc => {
-                            if (!localClientIds.has(String(rc.id))) {
-                                clients.push({ ...rc, taxpayerType: normalizeTaxpayerType(rc.taxpayerType), email: rc.email || '' });
-                            }
-                        });
-                    }
-                    if (Array.isArray(remote.obligations)) {
-                        remote.obligations.forEach(ro => { if (!localObIds.has(String(ro.id))) obligations.push(ro); });
-                    }
-                    saveToLocalStorage();
-                    notifyDataUpdated();
-                }
-                isInitialCloudLoaded = true;
-            }
-        }
-        await fetch(`${FIREBASE_URL}/data.json`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ groups, clients, obligations })
-        });
-        setSyncLabel("☁️ Sincronizado con Firebase");
-    } catch (err) {
-        console.error("Error al sincronizar con Firebase:", err);
-        setSyncLabel("⚠️ Error de Sincronización");
-    }
-}
-
-function exportBackupJson() {
-    const payload = { exportedAt: new Date().toISOString(), groups, clients, obligations };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Respaldo_Control_Tributario_${new Date().toISOString().split('T')[0]}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-}
-
-function importBackupJson(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-        try {
-            const parsed = JSON.parse(e.target.result);
-            if (!Array.isArray(parsed.clients) || !Array.isArray(parsed.obligations)) {
-                alert("El archivo seleccionado no tiene un formato de respaldo válido.");
-                return;
-            }
-            if (!confirm(`Se restaurarán ${parsed.clients.length} cliente(s) y ${parsed.obligations.length} obligación(es). ¿Continuar?`)) {
-                return;
-            }
-            groups = Array.isArray(parsed.groups) ? parsed.groups : [];
-            clients = parsed.clients.map(c => ({ ...c, taxpayerType: normalizeTaxpayerType(c.taxpayerType), email: c.email || '' }));
-            obligations = parsed.obligations;
-            isInitialCloudLoaded = true;
-            await saveData();
-            alert("Respaldo restaurado y sincronizado correctamente.");
-        } catch (err) {
-            alert("No se pudo leer el archivo JSON de respaldo.");
-        } finally {
-            event.target.value = '';
-        }
-    };
-    reader.readAsText(file);
-}
+                    const localOb
