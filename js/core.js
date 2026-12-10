@@ -1,6 +1,7 @@
 const FIREBASE_URL = "https://control-tributario-e5840-default-rtdb.firebaseio.com";
 const FIREBASE_API_KEY = "AIzaSyACV_4Su5ywqi6B6_LRa7nHPMnpXGFOUNs";
 const FIREBASE_AUTH_DOMAIN = "control-tributario-e5840.firebaseapp.com";
+const DEFAULT_USERNAME_DOMAIN = "control-tributario-e5840.firebaseapp.com";
 const COMPANY_LOGO_DATA_URL = "";
 
 const TAXPAYER_SPNE = "SPNE - Sujeto Pasivo No Especial";
@@ -139,6 +140,7 @@ const dataListeners = [];
 let authSession = {
     uid: null,
     email: '',
+    username: '',
     idToken: '',
     refreshToken: '',
     expiresAt: 0
@@ -147,6 +149,7 @@ let authSession = {
 let currentUserProfile = {
     uid: null,
     email: '',
+    username: '',
     role: 'admin',
     groupName: '',
     allowedClientIds: [],
@@ -209,6 +212,13 @@ function normalizeSearchText(str) {
 
 function normalizeRifKey(rif) {
     return String(rif || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+function normalizeUsernameKey(val) {
+    return String(val || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9._-]/g, '');
 }
 
 function isClientRole() {
@@ -453,6 +463,32 @@ async function refreshSessionTokenIfNeeded() {
     }
 }
 
+async function resolveLoginIdentifierToEmail(rawIdentifier) {
+    const clean = String(rawIdentifier || '').trim();
+    if (!clean) return '';
+    if (clean.includes('@')) return clean;
+
+    const userKey = normalizeUsernameKey(clean);
+    if (!userKey) return '';
+
+    try {
+        const mapRes = await fetch(`${FIREBASE_URL}/usernames/${encodeURIComponent(userKey)}.json`);
+        if (mapRes.ok) {
+            const mapped = await mapRes.json();
+            if (typeof mapped === 'string' && mapped.includes('@')) {
+                return mapped.trim();
+            }
+            if (mapped && typeof mapped === 'object' && mapped.email) {
+                return String(mapped.email).trim();
+            }
+        }
+    } catch (err) {
+        // Si no existe la rama usernames, usa el dominio interno por defecto
+    }
+
+    return `${userKey}@${DEFAULT_USERNAME_DOMAIN}`;
+}
+
 async function fetchUserProfile(uid) {
     if (!uid) return null;
     await refreshSessionTokenIfNeeded();
@@ -465,7 +501,8 @@ function applyUserProfile(userInfo, profileData = {}) {
     currentUserProfile = {
         uid: userInfo?.uid || null,
         email: userInfo?.email || '',
-        role: profileData?.role || 'client',
+        username: profileData?.username || userInfo?.username || '',
+        role: profileData?.role || 'admin',
         groupName: profileData?.groupName || '',
         allowedClientIds: Array.isArray(profileData?.allowedClientIds) ? profileData.allowedClientIds.map(String) : [],
         allowedRifs: Array.isArray(profileData?.allowedRifs) ? profileData.allowedRifs.map(normalizeRifKey).filter(Boolean) : [],
@@ -473,13 +510,31 @@ function applyUserProfile(userInfo, profileData = {}) {
     };
 }
 
+function setAppContentHidden(hidden) {
+    const gateId = 'lc-auth-gate';
+    Array.from(document.body.children).forEach(el => {
+        if (el.id === gateId || el.tagName === 'SCRIPT') return;
+        if (hidden) {
+            if (!el.dataset.prevDisplay) {
+                el.dataset.prevDisplay = el.style.display || '';
+            }
+            el.style.display = 'none';
+        } else {
+            el.style.display = el.dataset.prevDisplay || '';
+            delete el.dataset.prevDisplay;
+        }
+    });
+}
+
 function ensureAuthGateDom() {
-    if (document.getElementById('lc-auth-gate')) return;
-    const gate = document.createElement('div');
+    let gate = document.getElementById('lc-auth-gate');
+    if (gate) gate.remove();
+
+    gate = document.createElement('div');
     gate.id = 'lc-auth-gate';
-    gate.className = 'hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4';
+    gate.className = 'hidden fixed inset-0 z-50 bg-slate-950 flex items-center justify-center p-4';
     gate.innerHTML = `
-        <div class="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-xl p-6 space-y-4">
+        <div class="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-4">
             <div class="flex flex-col items-center text-center space-y-1">
                 <div class="brand-logo-slot mb-1"></div>
                 <h2 class="text-base font-bold text-slate-900">Iniciar sesión</h2>
@@ -487,8 +542,8 @@ function ensureAuthGateDom() {
             </div>
             <form id="lc-login-form" onsubmit="handleLoginSubmit(event)" class="space-y-3 text-sm">
                 <div>
-                    <label for="lc-login-email" class="block text-xs font-medium text-slate-700 mb-1">Correo electrónico</label>
-                    <input id="lc-login-email" type="email" required autocomplete="username" placeholder="correo@empresa.com" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs focus:border-blue-600 focus:outline-none" />
+                    <label for="lc-login-email" class="block text-xs font-medium text-slate-700 mb-1">Usuario o correo electrónico</label>
+                    <input id="lc-login-email" type="text" required autocomplete="username" placeholder="Ej: admin o correo@empresa.com" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs focus:border-blue-600 focus:outline-none" />
                 </div>
                 <div>
                     <label for="lc-login-password" class="block text-xs font-medium text-slate-700 mb-1">Contraseña</label>
@@ -507,6 +562,7 @@ function ensureAuthGateDom() {
 
 function showAuthGate(errorMsg = '') {
     ensureAuthGateDom();
+    setAppContentHidden(true);
     const gate = document.getElementById('lc-auth-gate');
     const errEl = document.getElementById('lc-login-error');
     if (errEl) {
@@ -519,16 +575,17 @@ function showAuthGate(errorMsg = '') {
 function hideAuthGate() {
     const gate = document.getElementById('lc-auth-gate');
     if (gate) gate.classList.add('hidden');
+    setAppContentHidden(false);
 }
 
 async function handleLoginSubmit(e) {
     e.preventDefault();
-    const emailInput = document.getElementById('lc-login-email');
+    const userInput = document.getElementById('lc-login-email');
     const passInput = document.getElementById('lc-login-password');
     const submitBtn = document.getElementById('lc-login-submit');
     const errEl = document.getElementById('lc-login-error');
 
-    const email = (emailInput?.value || '').trim();
+    const rawIdentifier = (userInput?.value || '').trim();
     const password = passInput?.value || '';
 
     try {
@@ -537,6 +594,11 @@ async function handleLoginSubmit(e) {
             submitBtn.textContent = 'Verificando...';
         }
         if (errEl) errEl.classList.add('hidden');
+
+        const email = await resolveLoginIdentifierToEmail(rawIdentifier);
+        if (!email) {
+            throw new Error('Usuario inválido');
+        }
 
         const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(FIREBASE_API_KEY)}`, {
             method: 'POST',
@@ -548,9 +610,12 @@ async function handleLoginSubmit(e) {
             throw new Error(data?.error?.message || 'Credenciales inválidas');
         }
 
+        const enteredUsername = rawIdentifier.includes('@') ? '' : normalizeUsernameKey(rawIdentifier);
+
         authSession = {
             uid: data.localId,
             email: data.email || email,
+            username: enteredUsername,
             idToken: data.idToken,
             refreshToken: data.refreshToken || '',
             expiresAt: Date.now() + (Number(data.expiresIn || 3600) * 1000)
@@ -558,12 +623,12 @@ async function handleLoginSubmit(e) {
         sessionStorage.setItem('lc_auth_session', JSON.stringify(authSession));
 
         const profileData = await fetchUserProfile(authSession.uid);
-        applyUserProfile(authSession, profileData || { role: 'client' });
+        applyUserProfile(authSession, profileData || { role: 'admin', username: enteredUsername });
         hideAuthGate();
         await loadFromFirebase();
     } catch (err) {
         if (errEl) {
-            errEl.textContent = 'No se pudo iniciar sesión. Revisa correo y contraseña.';
+            errEl.textContent = 'Usuario o contraseña incorrectos.';
             errEl.classList.remove('hidden');
         }
     } finally {
@@ -575,9 +640,9 @@ async function handleLoginSubmit(e) {
 }
 
 function logoutUser() {
-    authSession = { uid: null, email: '', idToken: '', refreshToken: '', expiresAt: 0 };
+    authSession = { uid: null, email: '', username: '', idToken: '', refreshToken: '', expiresAt: 0 };
     sessionStorage.removeItem('lc_auth_session');
-    applyUserProfile(null, { role: 'client' });
+    applyUserProfile(null, { role: 'admin' });
     showAuthGate();
 }
 
