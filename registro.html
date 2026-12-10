@@ -336,55 +336,80 @@
             return '';
         }
 
-        function extractIvssAmountResult(text) {
+        function extractIvssBreakdown(text, period, dueDateIso) {
             const s = String(text || '');
-            const cargosBlockMatch = s.match(/TOTALES\s+CARGOS\s+ACTUALES([\s\S]{0,1100}?)INFORMACI[OÓ]N\s+COMPLEMENTARIA/i);
-            const searchZone = cargosBlockMatch ? cargosBlockMatch[1] : s;
 
-            const candidates = Array.from(searchZone.matchAll(/\b([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})\b/g))
-                .map(m => ({ raw: m[1], val: parseAmountToNumber(m[1]) }))
-                .filter(x => x.val > 0);
-
-            const closingMatch = searchZone.match(/\b([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})\b(?![\s\S]*\b[0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2}\b)/);
-            if (closingMatch && parseAmountToNumber(closingMatch[1]) > 0) {
-                return {
-                    amountStr: normalizeAmountValue(closingMatch[1]),
-                    candidates: candidates.map(c => c.raw)
-                };
+            // 1. Órdenes de pago vencidas (TOTALES ANTERIORES NO PAGADOS)
+            let overdueVal = 0;
+            const overdueBlock = s.match(/TOTALES\s+ANTERIORES\s+NO\s+PAGADOS([\s\S]{0,450}?)TOTALES\s+CARGOS\s+ACTUALES/i);
+            if (overdueBlock) {
+                const overdueNums = Array.from(overdueBlock[1].matchAll(/\b([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})\b/g))
+                    .map(m => parseAmountToNumber(m[1]))
+                    .filter(v => v > 0);
+                if (overdueNums.length > 0) {
+                    overdueVal = overdueNums[overdueNums.length - 1];
+                }
             }
 
-            const aportesMatch = searchZone.match(/APORTES[\s\S]{0,50}?\b([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})\b/i);
-            if (aportesMatch && parseAmountToNumber(aportesMatch[1]) > 0) {
-                return {
-                    amountStr: normalizeAmountValue(aportesMatch[1]),
-                    candidates: candidates.map(c => c.raw)
-                };
+            // 2. Total factura presente (TOTALES CARGOS ACTUALES -> cierre antes de INFORMACIÓN COMPLEMENTARIA)
+            let currentVal = 0;
+            const currentBlock = s.match(/TOTALES\s+CARGOS\s+ACTUALES([\s\S]{0,1200}?)INFORMACI[OÓ]N\s+COMPLEMENTARIA/i);
+            if (currentBlock) {
+                const currentNums = Array.from(currentBlock[1].matchAll(/\b([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})\b/g))
+                    .map(m => parseAmountToNumber(m[1]))
+                    .filter(v => v > 0);
+                if (currentNums.length > 0) {
+                    currentVal = currentNums[currentNums.length - 1];
+                }
             }
 
-            const asepMatch = searchZone.match(/Total\s+Aportes\s+Asegurados\s+Seguro\s+Social[\s\S]{0,40}?([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
-            const apeiMatch = searchZone.match(/Total\s+Aportes\s+Asegurados\s+Perdida\s+Involuntaria\s+del\s+Empleo[\s\S]{0,40}?([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
-            const pseMatch = searchZone.match(/Total\s+Aportes\s+Patronal\s+Seguro\s+Social[\s\S]{0,40}?([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
-            const ppeiMatch = searchZone.match(/Total\s+Aportes\s+Patronal\s+Perdida\s+Involuntaria\s+del\s+Empleo[\s\S]{0,40}?([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
-
-            const sumAportes = [asepMatch, apeiMatch, pseMatch, ppeiMatch]
-                .map(m => (m ? parseAmountToNumber(m[1]) : 0))
-                .reduce((acc, v) => acc + v, 0);
-
-            if (sumAportes > 0) {
-                return {
-                    amountStr: formatNumberToVe(sumAportes),
-                    candidates: candidates.map(c => c.raw)
-                };
+            // Respaldo si el PDF del IVSS no delimitó ambos encabezados exactamente
+            if (currentVal === 0) {
+                const aportesMatch = s.match(/APORTES[\s\S]{0,60}?\b([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})\b/i);
+                const otrosMatch = s.match(/OTROS\s+CARGOS\s+Y\s+CREDITOS[\s\S]{0,60}?\b([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})\b/i);
+                const apVal = aportesMatch ? parseAmountToNumber(aportesMatch[1]) : 0;
+                const otVal = otrosMatch ? parseAmountToNumber(otrosMatch[1]) : 0;
+                if (apVal > 0) currentVal = apVal + otVal;
             }
 
-            if (candidates.length > 0) {
-                return {
-                    amountStr: normalizeAmountValue(candidates[candidates.length - 1].raw),
-                    candidates: candidates.map(c => c.raw)
-                };
+            const currentStr = currentVal > 0 ? formatNumberToVe(currentVal) : '';
+            const overdueStr = overdueVal > 0 ? formatNumberToVe(overdueVal) : '';
+            const totalCombinedStr = (currentVal > 0 && overdueVal > 0) ? formatNumberToVe(currentVal + overdueVal) : '';
+
+            const concepts = [];
+            if (currentVal > 0 && overdueVal > 0) {
+                concepts.push({
+                    label: `IVSS Factura Presente - ${period || 'Período actual'} (Bs. ${currentStr})`,
+                    category: 'Parafiscales',
+                    taxType: 'SSO / IVSS - Seguro Social Obligatorio',
+                    period,
+                    dueDateIso,
+                    amountStr: currentStr
+                });
+                concepts.push({
+                    label: `IVSS Órdenes de Pago Vencidas (Bs. ${overdueStr})`,
+                    category: 'Parafiscales',
+                    taxType: 'SSO / IVSS - Seguro Social Obligatorio',
+                    period,
+                    dueDateIso,
+                    amountStr: overdueStr
+                });
+                concepts.push({
+                    label: `IVSS Total General (Presente + Vencidas: Bs. ${totalCombinedStr})`,
+                    category: 'Parafiscales',
+                    taxType: 'SSO / IVSS - Seguro Social Obligatorio',
+                    period,
+                    dueDateIso,
+                    amountStr: totalCombinedStr
+                });
             }
 
-            return { amountStr: '', candidates: [] };
+            return {
+                currentStr,
+                overdueStr,
+                totalCombinedStr,
+                concepts
+            };
         }
 
         function mapTaxFromSnippet(snippetUpper, defaultCategory = 'Impuestos Nacionales (SENIAT)') {
@@ -531,9 +556,21 @@
                 notes.push('Vencimiento no indicado en el PDF');
             }
 
-            const concepts = extractMunicipalDebtConcepts(text, dueDateIso);
+            const periodDetected = detectPeriodFromPdfText(text, fileName);
+
+            const ivssData = ivssFlag
+                ? extractIvssBreakdown(text, periodDetected, dueDateIso)
+                : { currentStr: '', overdueStr: '', totalCombinedStr: '', concepts: [] };
+
+            const municipalConcepts = ivssFlag ? [] : extractMunicipalDebtConcepts(text, dueDateIso);
+            const concepts = ivssData.concepts.length > 0 ? ivssData.concepts : municipalConcepts;
+
             if (concepts.length > 1) {
-                notes.push(`Se detectaron ${concepts.length} conceptos en el PDF`);
+                if (ivssFlag) {
+                    notes.push(`IVSS con deuda vencida: Factura presente Bs. ${ivssData.currentStr} · Órdenes vencidas Bs. ${ivssData.overdueStr}`);
+                } else {
+                    notes.push(`Se detectaron ${concepts.length} conceptos en el PDF`);
+                }
             }
 
             const defaultCat = ivssFlag
@@ -548,31 +585,26 @@
 
             let category = concepts[0]?.category || mappedTax.category;
             let taxType = concepts[0]?.taxType || mappedTax.taxType;
-
-            let period = concepts[0]?.period || detectPeriodFromPdfText(text, fileName);
+            let period = concepts[0]?.period || periodDetected;
 
             let amountStr = concepts[0]?.amountStr || '';
             if (!amountStr) {
                 const totalBsMatch = text.match(/Total\s*\(Bs\)\s*:?\s*([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
                 const montoBsMatch = text.match(/Monto\s*\(Bs\)\s*:?\s*([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
                 const pensionesMatch = text.match(/(?:PROTECCI[OÓ]N\s+A\s+LAS\s+PENSIONES|302090100)[\s\S]{0,80}?([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
-                const ivssInfo = ivssFlag ? extractIvssAmountResult(text) : { amountStr: '', candidates: [] };
                 const totalAdeudadoMatch = text.match(/Total\s+adeudado\s*\(Bs\)\s*([0-9.,]+)/i);
                 const banavihTotalMatch = text.match(/Total\s+a\s+Pagar\s*([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
                 const seniatTotalMatch = text.match(/TOTAL\s+A\s+PAGAR[^0-9]*([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
                 const monto91Match = text.match(/(?:91\s*[ΜM]ONTO\s*EN\s*Bs\.?|MONTO\s*EN\s*Bs\.?)\s*[0-9]{6,}\s+[A-ZÁÉÍÓÚÑ\s,.-]{10,}?\s+([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
 
-                if (totalBsMatch) {
+                if (ivssFlag && ivssData.currentStr) {
+                    amountStr = ivssData.currentStr;
+                } else if (totalBsMatch) {
                     amountStr = normalizeAmountValue(totalBsMatch[1]);
                 } else if (montoBsMatch) {
                     amountStr = normalizeAmountValue(montoBsMatch[1]);
                 } else if (pensionesMatch) {
                     amountStr = normalizeAmountValue(pensionesMatch[1]);
-                } else if (ivssInfo.amountStr) {
-                    amountStr = ivssInfo.amountStr;
-                    if (ivssInfo.candidates.length > 0) {
-                        notes.push(`Monto IVSS tomado: Bs. ${amountStr} (candidatos en bloque: ${ivssInfo.candidates.join(', ')})`);
-                    }
                 } else if (totalAdeudadoMatch) {
                     amountStr = normalizeAmountValue(totalAdeudadoMatch[1]);
                 } else if (banavihTotalMatch) {
@@ -617,7 +649,10 @@
                 document.getElementById('ob-duedate').value = item.dueDateIso;
             }
             if (item.amountStr) {
-                document.getElementById('ob-amount').value = item.amountStr;
+                const amtInput = document.getElementById('ob-amount');
+                amtInput.value = item.amountStr;
+                amtInput.dispatchEvent(new Event('input', { bubbles: true }));
+                amtInput.dispatchEvent(new Event('change', { bubbles: true }));
             }
         }
 
