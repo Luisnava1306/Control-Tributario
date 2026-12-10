@@ -200,7 +200,6 @@
             const cleaned = String(rawAmount || '').replace(/[^\d.,]/g, '').trim();
             if (!cleaned) return '';
 
-            // Si termina en punto o coma seguido de 2 dígitos, se asumen decimales y se devuelven con coma
             const decMatch = cleaned.match(/^(.*?)[.,](\d{2})$/);
             if (decMatch) {
                 const rawIntDigits = decMatch[1].replace(/\D/g, '');
@@ -210,7 +209,6 @@
                 return `${formattedInt},${decDigits}`;
             }
 
-            // Si no tiene separador de 2 decimales, se agrupa de 3 en 3 con punto y se agrega ,00
             const onlyDigits = cleaned.replace(/\D/g, '');
             if (!onlyDigits) return '';
             const intClean = onlyDigits.replace(/^0+(?=\d)/, '') || '0';
@@ -251,7 +249,7 @@
         }
 
         function detectPeriodFromPdfText(text) {
-            const explicitPeriodMatch = String(text || '').match(/PER[IÍ]ODO[\s\S]{0,40}?(\d{1,2})\s*[\/-]\s*(202[4-9]|2030)/i);
+            const explicitPeriodMatch = String(text || '').match(/PER[IÍ]ODO\s*:?\s*(\d{1,2})\s*[\/-]\s*(202[4-9]|2030)/i);
             if (explicitPeriodMatch) {
                 const mmKey = explicitPeriodMatch[1].padStart(2, '0');
                 if (MONTH_NAMES_ES[mmKey]) {
@@ -281,7 +279,7 @@
             return '';
         }
 
-        function extractDueDateFromPdfText(text) {
+        function extractDueDateFromPdfText(text, isIvss = false) {
             const s = String(text || '');
             const afterVenc = s.match(/VENCIMIENTO[\s\S]{0,120}?(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})/i);
             if (afterVenc) {
@@ -290,6 +288,12 @@
             const labelMatch = s.match(/(?:FECHA\s*VENCIMIENTO|Fecha\s+de\s+vencimiento|PAGUE\s+ANTES\s+DEL)[\s\S]{0,80}?(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})/i);
             if (labelMatch) {
                 return parseDateToIso(labelMatch[1]);
+            }
+            if (isIvss) {
+                const ivssDateMatch = s.match(/\b(\d{2}\/\d{2}\/\d{2,4})\b/);
+                if (ivssDateMatch) {
+                    return parseDateToIso(ivssDateMatch[1]);
+                }
             }
             return '';
         }
@@ -423,7 +427,7 @@
             }
 
             let clientName = '';
-            const nameMatch = text.match(/(?:Nombre o raz[oó]n social|NOMBRE DEL CONTRIBUYENTE O RAZ[OÓ]N SOCIAL|Nombre del Empleador)\s*:?\s*([A-ZÁÉÍÓÚÑС0-9.,&\s-]+?)(?=\s+(?:SEDEBAT|SEDEMAT|IMSEDEMAT|CONTRIBUYENTE ESPECIAL|Fecha:|C\.I\.|RIF:|N°\s*R\.?I\.?F\.?|N°\s*DECLARACI[OÓ]N|PER[IÍ]ODO|ESTADO:|N°\s*de\s*Trabajadores|Representante|FRANCISCO\s+JAVIER))/i);
+            const nameMatch = text.match(/(?:Nombre o raz[oó]n social|NOMBRE DEL CONTRIBUYENTE O RAZ[OÓ]N SOCIAL|Nombre del Empleador|IDENTIFICACI[OÓ]N DEL EMPLEADOR)\s*:?\s*([A-ZÁÉÍÓÚÑС0-9.,&\s-]+?)(?=\s+(?:SEDEBAT|SEDEMAT|IMSEDEMAT|CONTRIBUYENTE ESPECIAL|Fecha:|C\.I\.|RIF:|N°\s*R\.?I\.?F\.?|N°\s*EMPLEADOR|N°\s*DECLARACI[OÓ]N|PER[IÍ]ODO|ESTADO:|N°\s*de\s*Trabajadores|Representante|FRANCISCO\s+JAVIER))/i);
             if (nameMatch) {
                 clientName = nameMatch[1].replace(/С/g, 'C').trim();
             } else {
@@ -431,7 +435,9 @@
                 if (corpMatch) clientName = corpMatch[1].replace(/С/g, 'C').trim();
             }
 
-            const dueDateIso = extractDueDateFromPdfText(text);
+            const ivssFlag = isIvssDocument(upper) || /IVSS|SSO/.test(upperFile);
+
+            const dueDateIso = extractDueDateFromPdfText(text, ivssFlag);
             if (!dueDateIso) {
                 notes.push('Vencimiento no indicado en el PDF');
             }
@@ -441,7 +447,6 @@
                 notes.push(`Se detectaron ${concepts.length} conceptos en el PDF`);
             }
 
-            const ivssFlag = isIvssDocument(upper) || /IVSS|SSO/.test(upperFile);
             const defaultCat = ivssFlag
                 ? 'Parafiscales'
                 : /ISAE|SEDEBAT|SEDEMAT|IMSEDEMAT|SERVICIO\s+DESCONCENTRADO|ALCALD[IÍ]A|PLANILLA\s+DE\s+(?:GAS|ASEO|TASA)/.test(upper)
@@ -468,9 +473,9 @@
                 const totalBsMatch = text.match(/Total\s*\(Bs\)\s*:?\s*([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
                 const montoBsMatch = text.match(/Monto\s*\(Bs\)\s*:?\s*([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
                 const pensionesMatch = text.match(/(?:PROTECCI[OÓ]N\s+A\s+LAS\s+PENSIONES|302090100)[\s\S]{0,80}?([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
-                const ivssCargosMatch = text.match(/TOTALES\s+CARGOS\s+ACTUALES[\s\S]{0,120}?APORTES\s+([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i)
-                    || text.match(/Total\s+Aportes\s+Asegurados\s+Seguro\s+Social[\s\S]{0,180}?([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i)
-                    || text.match(/INFORMACI[OÓ]N\s+COMPLEMENTARIA\s+([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
+                const ivssCargosMatch = text.match(/TOTALES\s+CARGOS\s+ACTUALES[\s\S]{0,180}?\b([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})\b/i)
+                    || text.match(/\b([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})\b[\s\S]{0,80}?INFORMACI[OÓ]N\s+COMPLEMENTARIA/i)
+                    || text.match(/Total\s+Aportes\s+Asegurados\s+Seguro\s+Social[\s\S]{0,180}?([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
                 const totalAdeudadoMatch = text.match(/Total\s+adeudado\s*\(Bs\)\s*([0-9.,]+)/i);
                 const banavihTotalMatch = text.match(/Total\s+a\s+Pagar\s*([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
                 const seniatTotalMatch = text.match(/TOTAL\s+A\s+PAGAR[^0-9]*([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2})/i);
