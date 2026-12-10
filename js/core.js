@@ -651,4 +651,80 @@ async function saveData() {
                 const remote = await checkRes.json();
                 if (remote) {
                     const localClientIds = new Set(clients.map(c => String(c.id)));
-                    const localOb
+                    const localObIds = new Set(obligations.map(o => String(o.id)));
+                    const localGroupIds = new Set(groups.map(g => String(g.id)));
+                    if (Array.isArray(remote.groups)) {
+                        remote.groups.forEach(rg => { if (!localGroupIds.has(String(rg.id))) groups.push(rg); });
+                    }
+                    if (Array.isArray(remote.clients)) {
+                        remote.clients.forEach(rc => {
+                            if (!localClientIds.has(String(rc.id))) {
+                                clients.push({ ...rc, taxpayerType: normalizeTaxpayerType(rc.taxpayerType), email: rc.email || '' });
+                            }
+                        });
+                    }
+                    if (Array.isArray(remote.obligations)) {
+                        remote.obligations.forEach(ro => { if (!localObIds.has(String(ro.id))) obligations.push(ro); });
+                    }
+                    saveToLocalStorage();
+                    notifyDataUpdated();
+                }
+                isInitialCloudLoaded = true;
+            }
+        }
+        await fetch(buildDbUrl('/data.json'), {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ groups, clients, obligations })
+        });
+        setSyncLabel("☁️ Sincronizado con Firebase");
+    } catch (err) {
+        console.error("Error al sincronizar con Firebase:", err);
+        setSyncLabel("⚠️ Error de Sincronización");
+    }
+}
+
+function exportBackupJson() {
+    const payload = { exportedAt: new Date().toISOString(), groups, clients, obligations };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Respaldo_Control_Tributario_${new Date().toISOString().split('T')[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+function importBackupJson(event) {
+    if (isClientRole()) return;
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+        try {
+            const parsed = JSON.parse(e.target.result);
+            if (!Array.isArray(parsed.clients) || !Array.isArray(parsed.obligations)) {
+                alert("El archivo seleccionado no tiene un formato de respaldo válido.");
+                return;
+            }
+            if (!confirm(`Se restaurarán ${parsed.clients.length} cliente(s) y ${parsed.obligations.length} obligación(es). ¿Continuar?`)) {
+                return;
+            }
+            groups = Array.isArray(parsed.groups) ? parsed.groups : [];
+            clients = parsed.clients.map(c => ({ ...c, taxpayerType: normalizeTaxpayerType(c.taxpayerType), email: c.email || '' }));
+            obligations = parsed.obligations;
+            isInitialCloudLoaded = true;
+            await saveData();
+            alert("Respaldo restaurado y sincronizado correctamente.");
+        } catch (err) {
+            alert("No se pudo leer el archivo JSON de respaldo.");
+        } finally {
+            event.target.value = '';
+        }
+    };
+    reader.readAsText(file);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    initAuthAndData();
+});
