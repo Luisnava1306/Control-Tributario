@@ -490,92 +490,100 @@
             const docYearMatch = joined.match(/\b(202[4-9]|2030)\b/);
             const fallbackYear = docYearMatch ? docYearMatch[1] : '2026';
 
-            // Acepta montos como 234.244,84, 234.244.84, 15.099.11, 249.343,95, etc.
-            const looseAmountPattern = '([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})';
+            const amountRegex = /\b([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})\b/g;
 
-            const isaeRegex = new RegExp(
-                `Declaraci[oó]n\\s*#?\\d*\\s*ISAE([\\s\\S]{0,160}?)${looseAmountPattern}`,
-                'gi'
-            );
-            for (const m of joined.matchAll(isaeRegex)) {
-                const per = detectPeriodFromSnippet(m[1], fallbackYear) || detectPeriodFromPdfText(joined);
-                const amt = normalizeAmountValue(m[2]);
-                if (!amt) continue;
-                concepts.push({
-                    label: `ISAE${per ? ` - ${per}` : ''} (Bs. ${amt})`,
-                    category: 'Impuestos Municipales',
-                    taxType: 'ISAE - Impuesto Sobre Actividad Económica',
-                    period: per,
-                    dueDateIso: defaultDueDateIso,
-                    amountStr: amt
-                });
+            const isaeBlockMatch = joined.match(/Declaraci[oó]n\s*#?\d*\s*ISAE([\s\S]{0,220}?)(?=Tasa\s+por\s+solvencia|Servicio\s+de\s+aseo|Servicio\s+de\s+gas|Total\s+adeudado|$)/i);
+            if (isaeBlockMatch) {
+                const blockBody = isaeBlockMatch[1];
+                const per = detectPeriodFromSnippet(blockBody, fallbackYear) || detectPeriodFromPdfText(joined);
+                const matches = Array.from(blockBody.matchAll(amountRegex));
+                if (matches.length > 0) {
+                    const lastRawAmount = matches[matches.length - 1][1];
+                    const amt = normalizeAmountValue(lastRawAmount);
+                    if (amt) {
+                        concepts.push({
+                            label: `ISAE${per ? ` - ${per}` : ''} (Bs. ${amt})`,
+                            category: 'Impuestos Municipales',
+                            taxType: 'ISAE - Impuesto Sobre Actividad Económica',
+                            period: per,
+                            dueDateIso: defaultDueDateIso,
+                            amountStr: amt
+                        });
+                    }
+                }
             }
 
-            const solvenciaRegex = new RegExp(
-                `Tasa\\s+por\\s+solvencia([\\s\\S]{0,160}?)${looseAmountPattern}`,
-                'gi'
-            );
-            for (const m of joined.matchAll(solvenciaRegex)) {
-                const amt = normalizeAmountValue(m[2]);
-                if (!amt) continue;
-                concepts.push({
-                    label: `Tasa por Solvencia (Bs. ${amt})`,
-                    category: 'Impuestos Municipales',
-                    taxType: 'Tasas Administrativas',
-                    period: detectPeriodFromPdfText(joined),
-                    dueDateIso: defaultDueDateIso,
-                    amountStr: amt
-                });
+            const solvenciaBlockMatch = joined.match(/Tasa\s+por\s+solvencia([\s\S]{0,220}?)(?=Declaraci[oó]n|Servicio\s+de\s+aseo|Servicio\s+de\s+gas|Total\s+adeudado|$)/i);
+            if (solvenciaBlockMatch) {
+                const matches = Array.from(solvenciaBlockMatch[1].matchAll(amountRegex));
+                if (matches.length > 0) {
+                    const amt = normalizeAmountValue(matches[matches.length - 1][1]);
+                    if (amt) {
+                        concepts.push({
+                            label: `Tasa por Solvencia (Bs. ${amt})`,
+                            category: 'Impuestos Municipales',
+                            taxType: 'Tasas Administrativas',
+                            period: detectPeriodFromPdfText(joined),
+                            dueDateIso: defaultDueDateIso,
+                            amountStr: amt
+                        });
+                    }
+                }
             }
 
-            const aseoRegex = new RegExp(
-                `Servicio\\s+de\\s+aseo([\\s\\S]{0,160}?)${looseAmountPattern}`,
-                'gi'
-            );
-            for (const m of joined.matchAll(aseoRegex)) {
-                const per = detectPeriodFromSnippet(m[1], fallbackYear) || detectPeriodFromPdfText(joined);
-                const amt = normalizeAmountValue(m[2]);
-                if (!amt) continue;
-                concepts.push({
-                    label: `Servicio de Aseo${per ? ` - ${per}` : ''} (Bs. ${amt})`,
-                    category: 'Impuestos Municipales',
-                    taxType: 'Servicio de Aseo',
-                    period: per,
-                    dueDateIso: defaultDueDateIso,
-                    amountStr: amt
-                });
+            const aseoBlockMatch = joined.match(/Servicio\s+de\s+aseo([\s\S]{0,220}?)(?=Declaraci[oó]n|Tasa\s+por\s+solvencia|Servicio\s+de\s+gas|Total\s+adeudado|$)/i);
+            if (aseoBlockMatch) {
+                const per = detectPeriodFromSnippet(aseoBlockMatch[1], fallbackYear) || detectPeriodFromPdfText(joined);
+                const matches = Array.from(aseoBlockMatch[1].matchAll(amountRegex));
+                if (matches.length > 0) {
+                    const amt = normalizeAmountValue(matches[matches.length - 1][1]);
+                    if (amt) {
+                        concepts.push({
+                            label: `Servicio de Aseo${per ? ` - ${per}` : ''} (Bs. ${amt})`,
+                            category: 'Impuestos Municipales',
+                            taxType: 'Servicio de Aseo',
+                            period: per,
+                            dueDateIso: defaultDueDateIso,
+                            amountStr: amt
+                        });
+                    }
+                }
             }
 
-            const gasRegex = new RegExp(
-                `Servicio\\s+de\\s+gas([\\s\\S]{0,160}?)${looseAmountPattern}`,
-                'gi'
-            );
-            for (const m of joined.matchAll(gasRegex)) {
-                const per = detectPeriodFromSnippet(m[1], fallbackYear) || detectPeriodFromPdfText(joined);
-                const amt = normalizeAmountValue(m[2]);
-                if (!amt) continue;
-                concepts.push({
-                    label: `Servicio de Gas${per ? ` - ${per}` : ''} (Bs. ${amt})`,
-                    category: 'Impuestos Municipales',
-                    taxType: 'Servicio de Gas',
-                    period: per,
-                    dueDateIso: defaultDueDateIso,
-                    amountStr: amt
-                });
+            const gasBlockMatch = joined.match(/Servicio\s+de\s+gas([\s\S]{0,220}?)(?=Declaraci[oó]n|Tasa\s+por\s+solvencia|Servicio\s+de\s+aseo|Total\s+adeudado|$)/i);
+            if (gasBlockMatch) {
+                const per = detectPeriodFromSnippet(gasBlockMatch[1], fallbackYear) || detectPeriodFromPdfText(joined);
+                const matches = Array.from(gasBlockMatch[1].matchAll(amountRegex));
+                if (matches.length > 0) {
+                    const amt = normalizeAmountValue(matches[matches.length - 1][1]);
+                    if (amt) {
+                        concepts.push({
+                            label: `Servicio de Gas${per ? ` - ${per}` : ''} (Bs. ${amt})`,
+                            category: 'Impuestos Municipales',
+                            taxType: 'Servicio de Gas',
+                            period: per,
+                            dueDateIso: defaultDueDateIso,
+                            amountStr: amt
+                        });
+                    }
+                }
             }
 
-            const totalMatch = joined.match(new RegExp(`Total\\s+adeudado\\s*\\(Bs\\)\\s*${looseAmountPattern}`, 'i'));
-            if (totalMatch && concepts.length > 0) {
-                const totalAmt = normalizeAmountValue(totalMatch[1]);
-                if (totalAmt) {
-                    concepts.push({
-                        label: `Total adeudado general (Bs. ${totalAmt})`,
-                        category: 'Impuestos Municipales',
-                        taxType: concepts[0].taxType,
-                        period: concepts[0].period,
-                        dueDateIso: defaultDueDateIso,
-                        amountStr: totalAmt
-                    });
+            const totalBlockMatch = joined.match(/Total\s+adeudado\s*\(Bs\)([\s\S]{0,80})$/i);
+            if (totalBlockMatch && concepts.length > 0) {
+                const matches = Array.from(totalBlockMatch[1].matchAll(amountRegex));
+                if (matches.length > 0) {
+                    const totalAmt = normalizeAmountValue(matches[matches.length - 1][1]);
+                    if (totalAmt) {
+                        concepts.push({
+                            label: `Total adeudado general (Bs. ${totalAmt})`,
+                            category: 'Impuestos Municipales',
+                            taxType: concepts[0].taxType,
+                            period: concepts[0].period,
+                            dueDateIso: defaultDueDateIso,
+                            amountStr: totalAmt
+                        });
+                    }
                 }
             }
 
@@ -761,7 +769,7 @@
                     if (parsed.category) document.getElementById('ob-category').value = parsed.category;
                     updateTaxOptions(parsed.taxType || '');
                     const taxSelect = document.getElementById('ob-tax');
-                    if (parsed.taxType && taxSelect && taxSelect.value !== parsed.taxType) {
+                    if (parsed.taxType && taxSelect && taxSelect.value !== item.taxType) {
                         const opt = document.createElement('option');
                         opt.value = parsed.taxType;
                         opt.textContent = parsed.taxType;
