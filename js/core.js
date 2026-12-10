@@ -152,6 +152,7 @@ let currentUserProfile = {
     username: '',
     role: 'admin',
     groupName: '',
+    requestedCompany: '',
     allowedClientIds: [],
     allowedRifs: [],
     selectedClientFilter: 'ALL'
@@ -225,8 +226,40 @@ function isClientRole() {
     return currentUserProfile.role === 'client';
 }
 
+function isPendingRole() {
+    return currentUserProfile.role === 'pending';
+}
+
 function isStaffRole() {
     return currentUserProfile.role === 'admin' || currentUserProfile.role === 'staff';
+}
+
+function getAllowedClientsList() {
+    if (!isClientRole()) return Array.isArray(clients) ? clients : [];
+    const allowedIds = new Set((currentUserProfile?.allowedClientIds || []).map(String));
+    const allowedRifs = new Set((currentUserProfile?.allowedRifs || []).map(normalizeRifKey).filter(Boolean));
+    const groupTarget = currentUserProfile?.groupName ? normalizeSearchText(currentUserProfile.groupName) : '';
+
+    return (Array.isArray(clients) ? clients : []).filter(c => {
+        const matchId = allowedIds.has(String(c.id));
+        const matchRif = allowedRifs.has(normalizeRifKey(c.rif));
+        const matchGroup = groupTarget && normalizeSearchText(c.group || '') === groupTarget;
+        return matchId || matchRif || matchGroup;
+    });
+}
+
+function getActiveFilteredClients() {
+    const allowed = getAllowedClientsList();
+    if (!isClientRole()) return allowed;
+    const sel = currentUserProfile?.selectedClientFilter || 'ALL';
+    if (!sel || sel === 'ALL') return allowed;
+    return allowed.filter(c => String(c.id) === String(sel));
+}
+
+function obligationAllowedForCurrentUser(ob) {
+    if (!isClientRole()) return true;
+    const activeClients = getActiveFilteredClients();
+    return activeClients.some(c => obligationMatchesClient(ob, c));
 }
 
 function normalizeTaxpayerType(val) {
@@ -502,8 +535,9 @@ function applyUserProfile(userInfo, profileData = {}) {
         uid: userInfo?.uid || null,
         email: userInfo?.email || '',
         username: profileData?.username || userInfo?.username || '',
-        role: profileData?.role || 'admin',
+        role: profileData?.role || 'pending',
         groupName: profileData?.groupName || '',
+        requestedCompany: profileData?.requestedCompany || '',
         allowedClientIds: Array.isArray(profileData?.allowedClientIds) ? profileData.allowedClientIds.map(String) : [],
         allowedRifs: Array.isArray(profileData?.allowedRifs) ? profileData.allowedRifs.map(normalizeRifKey).filter(Boolean) : [],
         selectedClientFilter: 'ALL'
@@ -526,42 +560,144 @@ function setAppContentHidden(hidden) {
     });
 }
 
-function ensureAuthGateDom() {
-    let gate = document.getElementById('lc-auth-gate');
-    if (gate) gate.remove();
+function toggleAuthGateMode(mode = 'login') {
+    const loginForm = document.getElementById('lc-login-form');
+    const signupForm = document.getElementById('lc-signup-form');
+    const tabLogin = document.getElementById('lc-tab-login');
+    const tabSignup = document.getElementById('lc-tab-signup');
+    const errLogin = document.getElementById('lc-login-error');
+    const errSignup = document.getElementById('lc-signup-error');
+    if (errLogin) errLogin.classList.add('hidden');
+    if (errSignup) errSignup.classList.add('hidden');
 
-    gate = document.createElement('div');
-    gate.id = 'lc-auth-gate';
-    gate.className = 'hidden fixed inset-0 z-50 bg-slate-950 flex items-center justify-center p-4';
-    gate.innerHTML = `
-        <div class="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-4">
-            <div class="flex flex-col items-center text-center space-y-1">
-                <div class="brand-logo-slot mb-1"></div>
-                <h2 class="text-base font-bold text-slate-900">Iniciar sesión</h2>
-                <p class="text-xs text-slate-500">Acceso a Control Tributario · Legal &amp; Contable.</p>
-            </div>
-            <form id="lc-login-form" onsubmit="handleLoginSubmit(event)" class="space-y-3 text-sm">
-                <div>
-                    <label for="lc-login-email" class="block text-xs font-medium text-slate-700 mb-1">Usuario o correo electrónico</label>
-                    <input id="lc-login-email" type="text" required autocomplete="username" placeholder="Ej: admin o correo@empresa.com" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs focus:border-blue-600 focus:outline-none" />
-                </div>
-                <div>
-                    <label for="lc-login-password" class="block text-xs font-medium text-slate-700 mb-1">Contraseña</label>
-                    <input id="lc-login-password" type="password" required autocomplete="current-password" placeholder="••••••••" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs focus:border-blue-600 focus:outline-none" />
-                </div>
-                <p id="lc-login-error" class="hidden text-xs text-red-600 font-medium"></p>
-                <button id="lc-login-submit" type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-xl text-xs transition">
-                    Entrar al sistema
-                </button>
-            </form>
+    const isSignup = mode === 'signup';
+    if (loginForm) loginForm.classList.toggle('hidden', isSignup);
+    if (signupForm) signupForm.classList.toggle('hidden', !isSignup);
+
+    if (tabLogin) {
+        tabLogin.className = isSignup
+            ? 'flex-1 py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900 transition'
+            : 'flex-1 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-2xs transition';
+    }
+    if (tabSignup) {
+        tabSignup.className = isSignup
+            ? 'flex-1 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-2xs transition'
+            : 'flex-1 py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900 transition';
+    }
+}
+
+function showPendingApprovalScreen(profileData = {}) {
+    ensureAuthGateDom();
+    setAppContentHidden(true);
+    const gate = document.getElementById('lc-auth-gate');
+    const box = document.getElementById('lc-auth-card');
+    if (!gate || !box) return;
+
+    const userLabel = profileData?.username || authSession?.username || authSession?.email || 'usuario';
+    const companyLabel = profileData?.requestedCompany || '';
+
+    box.innerHTML = `
+        <div class="flex flex-col items-center text-center space-y-2">
+            <div class="brand-logo-slot mb-1"></div>
+            <span class="text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1 rounded-full">
+                Cuenta pendiente de aprobación
+            </span>
+            <h2 class="text-base font-bold text-slate-900">Solicitud registrada</h2>
+            <p class="text-xs text-slate-500 leading-relaxed">
+                Hola <strong class="text-slate-800">${escapeHtmlText(userLabel)}</strong>${companyLabel ? ` (${escapeHtmlText(companyLabel)})` : ''}.
+                Tu cuenta fue creada correctamente, pero aún debe ser habilitada por <strong>Legal &amp; Contable.</strong> para asignar tus empresas.
+            </p>
+        </div>
+        <div class="pt-2 space-y-2">
+            <button type="button" onclick="logoutUser()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-medium py-2.5 rounded-xl text-xs transition">
+                Volver al inicio de sesión
+            </button>
         </div>
     `;
-    document.body.appendChild(gate);
+    gate.classList.remove('hidden');
     mountBrandLogos();
+}
+
+function renderLoginCardHtml() {
+    return `
+        <div class="flex flex-col items-center text-center space-y-1">
+            <div class="brand-logo-slot mb-1"></div>
+            <h2 class="text-base font-bold text-slate-900">Control Tributario</h2>
+            <p class="text-xs text-slate-500">Legal &amp; Contable.</p>
+        </div>
+
+        <div class="flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <button id="lc-tab-login" type="button" onclick="toggleAuthGateMode('login')" class="flex-1 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-2xs transition">
+                Iniciar sesión
+            </button>
+            <button id="lc-tab-signup" type="button" onclick="toggleAuthGateMode('signup')" class="flex-1 py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900 transition">
+                Crear cuenta
+            </button>
+        </div>
+
+        <form id="lc-login-form" onsubmit="handleLoginSubmit(event)" class="space-y-3 text-sm">
+            <div>
+                <label for="lc-login-email" class="block text-xs font-medium text-slate-700 mb-1">Usuario o correo electrónico</label>
+                <input id="lc-login-email" type="text" required autocomplete="username" placeholder="Ej: admin o correo@empresa.com" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs focus:border-blue-600 focus:outline-none" />
+            </div>
+            <div>
+                <label for="lc-login-password" class="block text-xs font-medium text-slate-700 mb-1">Contraseña</label>
+                <input id="lc-login-password" type="password" required autocomplete="current-password" placeholder="••••••••" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs focus:border-blue-600 focus:outline-none" />
+            </div>
+            <p id="lc-login-error" class="hidden text-xs text-red-600 font-medium"></p>
+            <button id="lc-login-submit" type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-xl text-xs transition">
+                Entrar al sistema
+            </button>
+        </form>
+
+        <form id="lc-signup-form" onsubmit="handleSignupSubmit(event)" class="hidden space-y-2.5 text-sm">
+            <div>
+                <label for="lc-signup-username" class="block text-xs font-medium text-slate-700 mb-1">Nombre de usuario *</label>
+                <input id="lc-signup-username" type="text" required autocomplete="username" placeholder="Ej: empresa_norte" class="w-full bg-white border border-slate-300 rounded-xl p-2 text-slate-900 text-xs focus:border-blue-600 focus:outline-none" />
+            </div>
+            <div>
+                <label for="lc-signup-email" class="block text-xs font-medium text-slate-700 mb-1">Correo electrónico *</label>
+                <input id="lc-signup-email" type="email" required autocomplete="email" placeholder="cliente@empresa.com" class="w-full bg-white border border-slate-300 rounded-xl p-2 text-slate-900 text-xs focus:border-blue-600 focus:outline-none" />
+            </div>
+            <div>
+                <label for="lc-signup-company" class="block text-xs font-medium text-slate-700 mb-1">Empresa o RIF de referencia</label>
+                <input id="lc-signup-company" type="text" placeholder="Ej: Inversiones Ejemplo C.A. / J-12345678-9" class="w-full bg-white border border-slate-300 rounded-xl p-2 text-slate-900 text-xs focus:border-blue-600 focus:outline-none" />
+            </div>
+            <div>
+                <label for="lc-signup-password" class="block text-xs font-medium text-slate-700 mb-1">Contraseña (mín. 6 caracteres) *</label>
+                <input id="lc-signup-password" type="password" required minlength="6" autocomplete="new-password" placeholder="••••••••" class="w-full bg-white border border-slate-300 rounded-xl p-2 text-slate-900 text-xs focus:border-blue-600 focus:outline-none" />
+            </div>
+            <p id="lc-signup-error" class="hidden text-xs text-red-600 font-medium"></p>
+            <button id="lc-signup-submit" type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2.5 rounded-xl text-xs transition">
+                Solicitar acceso
+            </button>
+        </form>
+    `;
+}
+
+function ensureAuthGateDom() {
+    let gate = document.getElementById('lc-auth-gate');
+    if (!gate) {
+        gate = document.createElement('div');
+        gate.id = 'lc-auth-gate';
+        gate.className = 'hidden fixed inset-0 z-50 bg-slate-950 flex items-center justify-center p-4';
+        gate.innerHTML = `<div id="lc-auth-card" class="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-4"></div>`;
+        document.body.appendChild(gate);
+    }
+    const card = document.getElementById('lc-auth-card');
+    if (card && !document.getElementById('lc-login-form')) {
+        card.innerHTML = renderLoginCardHtml();
+        mountBrandLogos();
+    }
 }
 
 function showAuthGate(errorMsg = '') {
     ensureAuthGateDom();
+    const card = document.getElementById('lc-auth-card');
+    if (card && !document.getElementById('lc-login-form')) {
+        card.innerHTML = renderLoginCardHtml();
+    }
+    toggleAuthGateMode('login');
     setAppContentHidden(true);
     const gate = document.getElementById('lc-auth-gate');
     const errEl = document.getElementById('lc-login-error');
@@ -570,12 +706,110 @@ function showAuthGate(errorMsg = '') {
         errEl.classList.toggle('hidden', !errorMsg);
     }
     if (gate) gate.classList.remove('hidden');
+    mountBrandLogos();
 }
 
 function hideAuthGate() {
     const gate = document.getElementById('lc-auth-gate');
     if (gate) gate.classList.add('hidden');
     setAppContentHidden(false);
+}
+
+async function handleSignupSubmit(e) {
+    e.preventDefault();
+    const userEl = document.getElementById('lc-signup-username');
+    const emailEl = document.getElementById('lc-signup-email');
+    const compEl = document.getElementById('lc-signup-company');
+    const passEl = document.getElementById('lc-signup-password');
+    const submitBtn = document.getElementById('lc-signup-submit');
+    const errEl = document.getElementById('lc-signup-error');
+
+    const usernameKey = normalizeUsernameKey(userEl?.value || '');
+    const email = (emailEl?.value || '').trim();
+    const requestedCompany = (compEl?.value || '').trim();
+    const password = passEl?.value || '';
+
+    try {
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Creando cuenta...';
+        }
+        if (errEl) errEl.classList.add('hidden');
+
+        if (!usernameKey || usernameKey.length < 3) {
+            throw new Error("El nombre de usuario debe tener al menos 3 caracteres válidos.");
+        }
+
+        const existingMapRes = await fetch(`${FIREBASE_URL}/usernames/${encodeURIComponent(usernameKey)}.json`);
+        if (existingMapRes.ok) {
+            const existingVal = await existingMapRes.json();
+            if (existingVal) {
+                throw new Error("Ese nombre de usuario ya está en uso. Prueba con otro.");
+            }
+        }
+
+        const signUpRes = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(FIREBASE_API_KEY)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password, returnSecureToken: true })
+        });
+        const signUpData = await signUpRes.json();
+        if (!signUpRes.ok) {
+            const fbCode = signUpData?.error?.message || '';
+            if (fbCode.includes('EMAIL_EXISTS')) {
+                throw new Error("Ese correo electrónico ya está registrado.");
+            }
+            throw new Error("No se pudo crear la cuenta. Revisa los datos ingresados.");
+        }
+
+        const newUid = signUpData.localId;
+        const idToken = signUpData.idToken;
+
+        const profilePayload = {
+            username: usernameKey,
+            email,
+            requestedCompany,
+            role: 'pending',
+            groupName: '',
+            allowedClientIds: [],
+            allowedRifs: [],
+            createdAt: new Date().toISOString()
+        };
+
+        await fetch(`${FIREBASE_URL}/userProfiles/${encodeURIComponent(newUid)}.json?auth=${encodeURIComponent(idToken)}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(profilePayload)
+        });
+
+        await fetch(`${FIREBASE_URL}/usernames/${encodeURIComponent(usernameKey)}.json?auth=${encodeURIComponent(idToken)}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(email)
+        });
+
+        authSession = {
+            uid: newUid,
+            email,
+            username: usernameKey,
+            idToken,
+            refreshToken: signUpData.refreshToken || '',
+            expiresAt: Date.now() + (Number(signUpData.expiresIn || 3600) * 1000)
+        };
+        sessionStorage.setItem('lc_auth_session', JSON.stringify(authSession));
+        applyUserProfile(authSession, profilePayload);
+        showPendingApprovalScreen(profilePayload);
+    } catch (err) {
+        if (errEl) {
+            errEl.textContent = err?.message || 'No se pudo completar el registro.';
+            errEl.classList.remove('hidden');
+        }
+    } finally {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Solicitar acceso';
+        }
+    }
 }
 
 async function handleLoginSubmit(e) {
@@ -623,7 +857,13 @@ async function handleLoginSubmit(e) {
         sessionStorage.setItem('lc_auth_session', JSON.stringify(authSession));
 
         const profileData = await fetchUserProfile(authSession.uid);
-        applyUserProfile(authSession, profileData || { role: 'admin', username: enteredUsername });
+        applyUserProfile(authSession, profileData || { role: 'pending', username: enteredUsername });
+
+        if (isPendingRole()) {
+            showPendingApprovalScreen(profileData || { username: enteredUsername });
+            return;
+        }
+
         hideAuthGate();
         await loadFromFirebase();
     } catch (err) {
@@ -642,7 +882,9 @@ async function handleLoginSubmit(e) {
 function logoutUser() {
     authSession = { uid: null, email: '', username: '', idToken: '', refreshToken: '', expiresAt: 0 };
     sessionStorage.removeItem('lc_auth_session');
-    applyUserProfile(null, { role: 'admin' });
+    applyUserProfile(null, { role: 'pending' });
+    const card = document.getElementById('lc-auth-card');
+    if (card) card.innerHTML = '';
     showAuthGate();
 }
 
@@ -657,6 +899,10 @@ async function initAuthAndData() {
                 const profileData = await fetchUserProfile(authSession.uid);
                 if (profileData) {
                     applyUserProfile(authSession, profileData);
+                    if (isPendingRole()) {
+                        showPendingApprovalScreen(profileData);
+                        return;
+                    }
                     hideAuthGate();
                     await loadFromFirebase();
                     return;
@@ -703,8 +949,8 @@ async function loadFromFirebase() {
 async function saveData() {
     saveToLocalStorage();
     notifyDataUpdated();
-    if (isClientRole()) {
-        console.warn("Modo de solo lectura activo para rol cliente.");
+    if (isClientRole() || isPendingRole()) {
+        console.warn("Modo de solo lectura o pendiente activo.");
         return;
     }
     try {
@@ -761,7 +1007,7 @@ function exportBackupJson() {
 }
 
 function importBackupJson(event) {
-    if (isClientRole()) return;
+    if (isClientRole() || isPendingRole()) return;
     const file = event.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
