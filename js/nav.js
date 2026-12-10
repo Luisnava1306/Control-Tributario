@@ -1,22 +1,23 @@
 const NAV_ITEMS = [
-    { id: 'menu', href: 'index.html', icon: '🏠', label: 'Menú Principal' },
-    { id: 'registro', href: 'registro.html', icon: '📝', label: 'Registrar Obligación' },
-    { id: 'grupos', href: 'grupos.html', icon: '🗂️', label: 'Verificar Grupos' },
-    { id: 'clientes', href: 'clientes.html', icon: '🏢', label: 'Clientes' },
-    { id: 'recibos', href: 'recibos.html', icon: '🧾', label: 'Recibos' },
-    { id: 'parafiscales', href: 'parafiscales.html', icon: '🏛️', label: 'Parafiscales' },
+    { id: 'menu', href: 'index.html', icon: '🏠', label: 'Menú Principal', clientAllowed: true },
+    { id: 'registro', href: 'registro.html', icon: '📝', label: 'Registrar Obligación', clientAllowed: false },
+    { id: 'grupos', href: 'grupos.html', icon: '🗂️', label: 'Verificar Grupos', clientAllowed: false },
+    { id: 'clientes', href: 'clientes.html', icon: '🏢', label: 'Clientes', clientAllowed: false },
+    { id: 'recibos', href: 'recibos.html', icon: '🧾', label: 'Recibos', clientAllowed: true },
+    { id: 'parafiscales', href: 'parafiscales.html', icon: '🏛️', label: 'Parafiscales', clientAllowed: true },
     {
         id: 'registros',
         href: 'registros.html',
         icon: '📅',
         label: 'Consulta de Registros',
+        clientAllowed: true,
         subItems: [
             { status: 'ALL', label: 'Todos (Por Pagar y Pagado)' },
             { status: 'POR_PAGAR', label: 'Por Pagar' },
             { status: 'PAGADO', label: 'Pagado' }
         ]
     },
-    { id: 'alertas', href: 'alertas.html', icon: '⚠️', label: 'Alertas' }
+    { id: 'alertas', href: 'alertas.html', icon: '⚠️', label: 'Alertas', clientAllowed: true }
 ];
 
 function getActiveSubdivisionStatus() {
@@ -50,10 +51,71 @@ function selectNavSubdivision(statusVal) {
     window.location.href = target;
 }
 
+function getScopedClientsForNav() {
+    if (typeof isClientRole === 'function' && isClientRole()) {
+        const allowedIds = new Set((currentUserProfile?.allowedClientIds || []).map(String));
+        const allowedRifs = new Set((currentUserProfile?.allowedRifs || []).map(normalizeRifKey).filter(Boolean));
+        const groupTarget = currentUserProfile?.groupName ? normalizeSearchText(currentUserProfile.groupName) : '';
+
+        return (Array.isArray(clients) ? clients : []).filter(c => {
+            const matchId = allowedIds.has(String(c.id));
+            const matchRif = allowedRifs.has(normalizeRifKey(c.rif));
+            const matchGroup = groupTarget && normalizeSearchText(c.group || '') === groupTarget;
+            return matchId || matchRif || matchGroup;
+        });
+    }
+    return Array.isArray(clients) ? clients : [];
+}
+
+function handleClientScopeChange(selectedVal) {
+    if (typeof currentUserProfile === 'object' && currentUserProfile) {
+        currentUserProfile.selectedClientFilter = selectedVal || 'ALL';
+    }
+    if (typeof notifyDataUpdated === 'function') {
+        notifyDataUpdated();
+    }
+}
+
+function renderClientScopeBoxHtml() {
+    if (typeof isClientRole !== 'function' || !isClientRole()) return '';
+    const scoped = getScopedClientsForNav();
+    if (scoped.length <= 1) return '';
+
+    const activeFilter = currentUserProfile?.selectedClientFilter || 'ALL';
+    const options = [
+        `<option value="ALL" ${activeFilter === 'ALL' ? 'selected' : ''}>Todas mis empresas (Grupo)</option>`,
+        ...scoped.map(c =>
+            `<option value="${escapeHtmlText(String(c.id))}" ${String(activeFilter) === String(c.id) ? 'selected' : ''}>${escapeHtmlText(c.name)} (${escapeHtmlText(c.rif || 'S/N')})</option>`
+        )
+    ].join('');
+
+    return `
+        <div class="px-3 pb-3">
+            <div class="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1">
+                <label for="lc-client-scope-select" class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                    Empresa / Grupo
+                </label>
+                <select id="lc-client-scope-select" onchange="handleClientScopeChange(this.value)" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-800 focus:border-blue-600 focus:outline-none">
+                    ${options}
+                </select>
+            </div>
+        </div>
+    `;
+}
+
 function renderShell({ pageId, title, subtitle }) {
+    const isClient = typeof isClientRole === 'function' && isClientRole();
+    const currentItem = NAV_ITEMS.find(n => n.id === pageId);
+
+    if (isClient && currentItem && currentItem.clientAllowed === false) {
+        window.location.replace('index.html');
+        return;
+    }
+
     const sidebarEl = document.getElementById('sidebar-nav');
     const headerEl = document.getElementById('top-header');
     const activeStatus = pageId === 'registros' ? getActiveSubdivisionStatus() : 'ALL';
+    const visibleNavItems = isClient ? NAV_ITEMS.filter(n => n.clientAllowed !== false) : NAV_ITEMS;
 
     if (sidebarEl) {
         if (pageId === 'menu') {
@@ -72,12 +134,22 @@ function renderShell({ pageId, title, subtitle }) {
                         <span class="text-[10px] bg-white text-slate-700 border border-slate-300 px-2 py-0.5 rounded font-semibold shrink-0">2026</span>
                     </div>
 
+                    ${isClient ? `
+                        <div class="px-4 pt-3">
+                            <span class="inline-block w-full text-center text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1 rounded-lg">
+                                Vista Cliente · Solo lectura
+                            </span>
+                        </div>
+                    ` : ''}
+
                     <div class="px-4 pt-4 pb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                         Navegación
                     </div>
 
+                    ${renderClientScopeBoxHtml()}
+
                     <nav class="px-3 space-y-1 pb-4">
-                        ${NAV_ITEMS.map(item => {
+                        ${visibleNavItems.map(item => {
                             const active = item.id === pageId;
                             const cls = active
                                 ? "w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-semibold transition flex items-center gap-2.5 bg-blue-600 text-white"
@@ -109,15 +181,20 @@ function renderShell({ pageId, title, subtitle }) {
                     <div data-sync-label class="text-[11px] text-slate-700 font-medium bg-white border border-slate-200 px-3 py-2 rounded-xl text-center">
                         ☁️ Sincronizado con Firebase
                     </div>
-                    <div class="grid grid-cols-2 gap-1.5">
-                        <button type="button" onclick="exportBackupJson()" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-2 py-1.5 rounded-lg text-[10px] font-medium transition text-center">
-                            ⬇ Respaldo
-                        </button>
-                        <label class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-2 py-1.5 rounded-lg text-[10px] font-medium transition text-center cursor-pointer">
-                            ⬆ Restaurar
-                            <input type="file" accept=".json" onchange="importBackupJson(event)" class="hidden" />
-                        </label>
-                    </div>
+                    ${isClient ? '' : `
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button type="button" onclick="exportBackupJson()" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-2 py-1.5 rounded-lg text-[10px] font-medium transition text-center">
+                                ⬇ Respaldo
+                            </button>
+                            <label class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-2 py-1.5 rounded-lg text-[10px] font-medium transition text-center cursor-pointer">
+                                ⬆ Restaurar
+                                <input type="file" accept=".json" onchange="importBackupJson(event)" class="hidden" />
+                            </label>
+                        </div>
+                    `}
+                    <button type="button" onclick="logoutUser()" class="w-full bg-white hover:bg-red-50 text-red-600 border border-red-200 px-3 py-1.5 rounded-xl text-[11px] font-medium transition text-center">
+                        Cerrar sesión
+                    </button>
                 </div>
             `;
         }
@@ -135,7 +212,12 @@ function renderShell({ pageId, title, subtitle }) {
             </div>
             <div class="flex items-center gap-2">
                 ${pageId === 'menu'
-                    ? `<span data-sync-label class="text-[11px] text-slate-700 font-medium bg-white border border-slate-200 px-3 py-1.5 rounded-xl">☁️ Sincronizado con Firebase</span>`
+                    ? `
+                        <span data-sync-label class="text-[11px] text-slate-700 font-medium bg-white border border-slate-200 px-3 py-1.5 rounded-xl">☁️ Sincronizado con Firebase</span>
+                        <button type="button" onclick="logoutUser()" class="bg-white hover:bg-red-50 text-red-600 border border-red-200 px-3 py-1.5 rounded-xl text-xs font-medium transition">
+                            Cerrar sesión
+                        </button>
+                    `
                     : `<a href="index.html" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3.5 py-1.5 rounded-xl text-xs font-medium transition">← Volver al Menú</a>`
                 }
             </div>
