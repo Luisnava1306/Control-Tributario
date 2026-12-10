@@ -319,6 +319,21 @@
 
         function extractDueDateFromPdfText(text, isIvss = false) {
             const s = String(text || '');
+
+            // Planillas SENIAT (99030 IVA, 99074 RISLR, etc.): DESDE ... HASTA ... FECHA VENCIMIENTO -> 3 fechas en fila
+            const seniatHeaderBlock = s.match(/DESDE[\s\S]{0,160}?FECHA\s*VENCIMIENTO([\s\S]{0,160})/i);
+            if (seniatHeaderBlock) {
+                const datesAfter = Array.from(seniatHeaderBlock[1].matchAll(/\b(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})\b/g))
+                    .map(m => parseDateToIso(m[1]))
+                    .filter(Boolean);
+                if (datesAfter.length >= 3) {
+                    return datesAfter[2];
+                }
+                if (datesAfter.length > 0) {
+                    return datesAfter[datesAfter.length - 1];
+                }
+            }
+
             const afterVenc = s.match(/VENCIMIENTO[\s\S]{0,120}?(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})/i);
             if (afterVenc) {
                 return parseDateToIso(afterVenc[1]);
