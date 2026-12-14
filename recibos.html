@@ -29,7 +29,8 @@
 .rel-table th{background:#102a43;color:#fff;font-weight:700;text-transform:uppercase;font-size:10px;letter-spacing:.04em;padding:5px 8px;border:1px solid #102a43;white-space:nowrap;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .rel-table td{padding:4px 8px;border:1px solid #cbd5e1;vertical-align:middle;line-height:1.25}
 .rel-cat-cell{white-space:nowrap}
-.rel-subrow td{background:#f8fafc;font-size:10.5px;color:#1e293b;padding:3.5px 8px;line-height:1.2;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rel-cat-divider td{background:#e2e8f0;color:#0f172a;font-weight:700;font-size:9.5px;text-transform:uppercase;letter-spacing:.04em;padding:3px 8px;border-top:1.5px solid #94a3b8;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rel-subrow td{background:#f8fafc;font-size:10.5px;color:#0f172a;padding:3.5px 8px;line-height:1.2;border-bottom:1.5px solid #94a3b8;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .rel-subrow-company td{background:#eef2f6;font-weight:700;color:#0f172a;border-top:1.5px solid #64748b;padding:4.5px 8px;line-height:1.25;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .rel-bottom-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:12px;align-items:start}
 .rel-bottom-grid.single-col{grid-template-columns:1fr}
@@ -95,7 +96,7 @@ html,body{background:#fff!important;padding:0!important;margin:0!important}
 </div>
 </div>
 <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-<span id="rel-summary-hint" class="text-[11px] text-slate-500">Formato carta · Desglose por empresa, resumen consolidado por empresa y total general.</span>
+<span id="rel-summary-hint" class="text-[11px] text-slate-500">Formato carta · Desglose por empresa, subtotales por categoría y total general.</span>
 <div class="flex flex-wrap gap-2">
 <button type="button" id="btn-download-png" onclick="downloadRelationPng()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition">🖼️ Descargar PNG</button>
 <button type="button" onclick="window.print()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-semibold transition">🖨️ Imprimir / Guardar PDF</button>
@@ -139,11 +140,17 @@ return{mode,controlCode:controlCode||'REL-2026-0001',periodLabel:periodValue&&pe
 }
 function renderObligationsRelationHtml(data){
 const isGrp=data.mode==='group';
+const bucketDefs=[{key:'seniat',label:'SENIAT',subLabel:'Subtotal SENIAT Bs.'},{key:'municipal',label:'IMPUESTOS MUNICIPALES',subLabel:'Subtotal Impuesto Municipal Bs.'},{key:'parafiscales',label:'PARAFISCALES',subLabel:'Subtotal Parafiscales Bs.'}];
 const blocks=data.companies.length>0?data.companies.map(comp=>{
 const head=comp.rif?`${escapeHtmlText(comp.companyName)} (${escapeHtmlText(comp.rif)})`:escapeHtmlText(comp.companyName);
 const lbl=isGrp?`<div class="text-[11.5px] font-bold text-slate-900 mb-1 flex items-center gap-1.5"><span class="text-slate-800">•</span><span>Empresa: ${head}</span></div>`:'';
-const rows=comp.items.map(i=>`<tr><td class="text-slate-900 font-medium">${escapeHtmlText(i.obligation)}</td><td class="rel-cat-cell text-center text-slate-700">${escapeHtmlText(i.category)}</td><td class="text-center font-mono text-slate-700 whitespace-nowrap">${escapeHtmlText(i.dueDate)}</td><td class="text-center text-slate-700 whitespace-nowrap">${escapeHtmlText(i.status)}</td><td class="text-right font-mono font-semibold text-slate-900 whitespace-nowrap">${formatBsAmount(i.amount)}</td></tr>`).join('');
-return`<div class="mb-4">${lbl}<table class="rel-table"><thead><tr><th class="text-left">OBLIGACIÓN</th><th class="text-center w-44">CATEGORÍA</th><th class="text-center w-24">VENCE</th><th class="text-center w-24">ESTATUS</th><th class="text-right w-28">MONTO BS.</th></tr></thead><tbody>${rows}<tr class="rel-subrow"><td colspan="4" class="text-right font-semibold">Subtotal SENIAT Bs.</td><td class="text-right font-mono font-semibold">${formatBsAmount(comp.seniat)}</td></tr><tr class="rel-subrow"><td colspan="4" class="text-right font-semibold">Subtotal Impuesto Municipal Bs.</td><td class="text-right font-mono font-semibold">${formatBsAmount(comp.municipal)}</td></tr><tr class="rel-subrow"><td colspan="4" class="text-right font-semibold">Subtotal Parafiscales Bs.</td><td class="text-right font-mono font-semibold">${formatBsAmount(comp.parafiscales)}</td></tr><tr class="rel-subrow-company"><td colspan="4" class="text-left">${isGrp?'Subtotal Empresa':'Subtotal Cliente'}</td><td class="text-right font-mono">${formatBsAmount(comp.total)}</td></tr></tbody></table></div>`;
+const catSectionsHtml=bucketDefs.map(b=>{
+const bItems=comp.items.filter(i=>i.bucket===b.key);
+if(!bItems.length)return'';
+const itemRows=bItems.map(i=>`<tr><td class="text-slate-900 font-medium">${escapeHtmlText(i.obligation)}</td><td class="rel-cat-cell text-center text-slate-700">${escapeHtmlText(i.category)}</td><td class="text-center font-mono text-slate-700 whitespace-nowrap">${escapeHtmlText(i.dueDate)}</td><td class="text-center text-slate-700 whitespace-nowrap">${escapeHtmlText(i.status)}</td><td class="text-right font-mono font-semibold text-slate-900 whitespace-nowrap">${formatBsAmount(i.amount)}</td></tr>`).join('');
+return`<tr class="rel-cat-divider"><td colspan="5">${b.label}</td></tr>${itemRows}<tr class="rel-subrow"><td colspan="4" class="text-right font-semibold">${b.subLabel}</td><td class="text-right font-mono font-semibold">${formatBsAmount(comp[b.key])}</td></tr>`;
+}).join('');
+return`<div class="mb-4">${lbl}<table class="rel-table"><thead><tr><th class="text-left">OBLIGACIÓN</th><th class="text-center w-44">CATEGORÍA</th><th class="text-center w-24">VENCE</th><th class="text-center w-24">ESTATUS</th><th class="text-right w-28">MONTO BS.</th></tr></thead><tbody>${catSectionsHtml}<tr class="rel-subrow-company"><td colspan="4" class="text-left">${isGrp?'Subtotal Empresa':'Subtotal Cliente'}</td><td class="text-right font-mono">${formatBsAmount(comp.total)}</td></tr></tbody></table></div>`;
 }).join(''):`<div class="border border-slate-200 rounded-xl p-8 text-center text-xs text-slate-500 my-4">No hay obligaciones pendientes registradas para la selección actual.</div>`;
 
 const compSummaryRows=data.companies.map(c=>`<tr><td class="comp-name-col">${escapeHtmlText(c.companyName)}</td><td class="text-right">${formatBsAmount(c.seniat)}</td><td class="text-right">${formatBsAmount(c.municipal)}</td><td class="text-right">${formatBsAmount(c.parafiscales)}</td><td class="text-right font-bold">${formatBsAmount(c.total)}</td></tr>`).join('');
