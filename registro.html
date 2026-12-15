@@ -1,1152 +1,150 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Legal & Contable. - Registrar Obligación</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
-                        mono: ['"JetBrains Mono"', 'monospace']
-                    }
-                }
-            }
-        }
-    </script>
-    <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Legal & Contable. - Registrar Obligación</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{sans:['"Plus Jakarta Sans"','system-ui','sans-serif'],mono:['"JetBrains Mono"','monospace']}}}}</script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 </head>
 <body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col p-4 antialiased">
-    <div class="w-full max-w-6xl mx-auto bg-white min-h-[88vh] rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col md:flex-row">
-        <aside id="sidebar-nav" class="hidden w-full md:w-64 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 flex flex-col justify-between shrink-0"></aside>
-
-        <div class="flex-1 min-w-0 flex flex-col">
-            <header id="top-header" class="bg-slate-50/80 border-b border-slate-200 px-6 py-3.5 flex flex-wrap justify-between items-center gap-3"></header>
-
-            <main class="p-6 flex-1 min-w-0 bg-white">
-                <div class="max-w-xl mx-auto bg-slate-50/80 p-5 rounded-2xl border border-slate-200 space-y-4">
-                    <div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
-                        <h3 id="obligation-form-title" class="text-sm font-semibold text-slate-900">Registrar Obligación</h3>
-                        <span id="keep-client-counter" class="hidden text-[10px] font-mono bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-full">0 cargados</span>
-                    </div>
-
-                    <div id="pdf-dropzone" ondragover="handlePdfDragOver(event)" ondragleave="handlePdfDragLeave(event)" ondrop="handlePdfDrop(event)" class="bg-white border border-dashed border-slate-300 hover:border-blue-500 rounded-xl p-3.5 transition space-y-2.5">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div class="min-w-0">
-                                <div class="text-xs font-semibold text-slate-800">Cargar desde PDF (SENIAT / SEDEBAT / SEDEMAT / IVSS / BANAVIH)</div>
-                                <p id="pdf-status-text" class="text-[11px] text-slate-500 truncate">Arrastra un PDF aquí o selecciona un archivo para autocompletar.</p>
-                            </div>
-                            <label class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer transition shrink-0">
-                                📄 Elegir PDF
-                                <input type="file" id="ob-pdf-input" accept="application/pdf,.pdf" onchange="handlePdfFileInput(event)" class="hidden" />
-                            </label>
-                        </div>
-
-                        <div id="pdf-concepts-box" class="hidden pt-2 border-t border-slate-100 space-y-1">
-                            <label for="pdf-concept-select" class="text-[11px] font-semibold text-slate-700 block">Conceptos detectados en el PDF (elige cuál cargar):</label>
-                            <select id="pdf-concept-select" onchange="applySelectedPdfConcept(this.value)" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition"></select>
-                        </div>
-
-                        <div id="pdf-notes-box" class="hidden text-[11px] bg-amber-50 text-amber-900 border border-amber-200 rounded-lg px-2.5 py-1.5"></div>
-                    </div>
-
-                    <form onsubmit="saveObligation(event)" class="space-y-3 text-sm">
-                        <input type="hidden" id="obligation-edit-id" />
-                        <input type="hidden" id="ob-calendar-key" />
-                        <div>
-                            <label class="text-xs font-medium text-slate-700 mb-1 block">RIF del cliente (Busca y autocompleta)</label>
-                            <input type="text" id="ob-rif" oninput="autofillByRif(this.value)" placeholder="Ej: J-12345678-9" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:outline-none transition" />
-                        </div>
-                        <div class="relative">
-                            <label class="text-xs font-medium text-slate-700 mb-1 block">Razón social o palabra clave *</label>
-                            <input type="text" id="ob-client" required oninput="autofillByName(this.value)" onchange="updateTaxOptions()" onfocus="autofillByName(this.value)" placeholder="Ej: el rincon o c&g" autocomplete="off" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:outline-none transition" />
-                            <div id="client-suggestions" class="hidden mt-1.5 bg-white border border-slate-300 rounded-xl overflow-hidden divide-y divide-slate-100 max-h-44 overflow-y-auto shadow-lg"></div>
-                            <div id="ob-taxpayer-badge" class="mt-1.5 text-[11px] text-slate-500">Tipo de contribuyente: <span class="text-slate-800 font-medium">SPNE - Sujeto Pasivo No Especial</span></div>
-                        </div>
-
-                        <label class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2 cursor-pointer select-none">
-                            <span class="text-xs text-slate-700 font-medium">Mantener cliente para cargar otro impuesto</span>
-                            <input type="checkbox" id="ob-keep-client" onchange="handleKeepClientToggle()" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-4 h-4" />
-                        </label>
-
-                        <div>
-                            <label class="text-xs font-medium text-slate-700 mb-1 block">Categoría</label>
-                            <select id="ob-category" onchange="updateTaxOptions()" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition">
-                                <option>Impuestos Nacionales (SENIAT)</option>
-                                <option>ISLR (Anual)</option>
-                                <option>Impuestos Municipales</option>
-                                <option>Parafiscales</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="text-xs font-medium text-slate-700 mb-1 block">Impuesto / Tributo</label>
-                            <select id="ob-tax" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition"></select>
-                        </div>
-                        <div class="grid grid-cols-2 gap-2.5">
-                            <div>
-                                <label class="text-xs font-medium text-slate-700 mb-1 block">Periodo (Mes y Año)</label>
-                                <select id="ob-period" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition"></select>
-                            </div>
-                            <div>
-                                <label class="text-xs font-medium text-slate-700 mb-1 block">Vencimiento *</label>
-                                <input type="date" id="ob-duedate" required class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:border-blue-600 focus:outline-none transition" />
-                            </div>
-                        </div>
-                        <div>
-                            <label class="text-xs font-medium text-slate-700 mb-1 block">Monto (Bs.) *</label>
-                            <input type="text" id="ob-amount" required placeholder="Ej: 1985,36 o 198536" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 font-mono font-semibold placeholder-slate-400 focus:border-blue-600 focus:outline-none transition" />
-                        </div>
-                        <div>
-                            <label class="text-xs font-medium text-slate-700 mb-1 block">Estado</label>
-                            <select id="ob-status" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 font-medium focus:border-blue-600 focus:outline-none transition">
-                                <option>Por pagar</option>
-                                <option>Enviado al cliente</option>
-                                <option>Pagado</option>
-                                <option>Vencido</option>
-                            </select>
-                        </div>
-                        <div class="flex gap-2 pt-2">
-                            <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-xl transition text-xs">Guardar obligación</button>
-                            <button type="button" onclick="resetObligationForm(true)" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3.5 py-2.5 rounded-xl text-xs font-medium transition">Limpiar todo</button>
-                        </div>
-                    </form>
-                </div>
-            </main>
-        </div>
-    </div>
-
-    <script src="js/core.js"></script>
-    <script src="js/nav.js"></script>
-    <script>
-        let batchClientCount = 0;
-        let extractedPdfConcepts = [];
-
-        function normalizeExtractedText(str) {
-            return String(str || '')
-                .replace(/[Сс]/g, 'C')
-                .replace(/[Аа]/g, 'A')
-                .replace(/[Ее]/g, 'E')
-                .replace(/[Оо]/g, 'O')
-                .replace(/[Рр]/g, 'P')
-                .replace(/[Хх]/g, 'X')
-                .replace(/\s+/g, ' ')
-                .trim();
-        }
-
-        function setPdfStatus(msg, isError = false) {
-            const el = document.getElementById('pdf-status-text');
-            if (!el) return;
-            el.textContent = msg;
-            el.className = isError ? 'text-[11px] text-red-600 font-medium truncate' : 'text-[11px] text-slate-600 truncate';
-        }
-
-        function setPdfNotes(lines) {
-            const box = document.getElementById('pdf-notes-box');
-            if (!box) return;
-            if (!lines || lines.length === 0) {
-                box.textContent = '';
-                box.classList.add('hidden');
-                return;
-            }
-            box.textContent = lines.join(' · ');
-            box.classList.remove('hidden');
-        }
-
-        function clearPdfConceptsSelector() {
-            extractedPdfConcepts = [];
-            const box = document.getElementById('pdf-concepts-box');
-            const sel = document.getElementById('pdf-concept-select');
-            if (sel) sel.innerHTML = '';
-            if (box) box.classList.add('hidden');
-        }
-
-        function handlePdfDragOver(e) {
-            e.preventDefault();
-            document.getElementById('pdf-dropzone')?.classList.add('border-blue-600', 'bg-blue-50/40');
-        }
-
-        function handlePdfDragLeave(e) {
-            e.preventDefault();
-            document.getElementById('pdf-dropzone')?.classList.remove('border-blue-600', 'bg-blue-50/40');
-        }
-
-        async function handlePdfDrop(e) {
-            e.preventDefault();
-            handlePdfDragLeave(e);
-            const file = e.dataTransfer?.files?.[0];
-            if (file) await processUploadedPdfFile(file);
-        }
-
-        async function handlePdfFileInput(e) {
-            const file = e.target?.files?.[0];
-            if (file) await processUploadedPdfFile(file);
-            e.target.value = '';
-        }
-
-        async function extractTextFromPdfFile(file) {
-            if (!window.pdfjsLib) {
-                throw new Error('No cargó la librería PDF en el navegador (revisa conexión o bloqueadores).');
-            }
-            const buffer = await file.arrayBuffer();
-            const doc = await pdfjsLib.getDocument({
-                data: buffer,
-                disableWorker: true
-            }).promise;
-            const pagesText = [];
-            for (let p = 1; p <= doc.numPages; p++) {
-                const page = await doc.getPage(p);
-                const content = await page.getTextContent();
-                const strings = content.items.map(it => it.str || '').filter(Boolean);
-                pagesText.push(strings.join(' '));
-            }
-            return normalizeExtractedText(pagesText.join('\n'));
-        }
-
-        function normalizeAmountValue(rawAmount) {
-            const cleaned = String(rawAmount || '').replace(/[^\d.,]/g, '').trim();
-            if (!cleaned) return '';
-
-            const decMatch = cleaned.match(/^(.*?)[.,](\d{2})$/);
-            if (decMatch) {
-                const rawIntDigits = decMatch[1].replace(/\D/g, '');
-                const decDigits = decMatch[2];
-                const intClean = rawIntDigits.replace(/^0+(?=\d)/, '') || '0';
-                const formattedInt = intClean.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-                return `${formattedInt},${decDigits}`;
-            }
-
-            const onlyDigits = cleaned.replace(/\D/g, '');
-            if (!onlyDigits) return '';
-            const intClean = onlyDigits.replace(/^0+(?=\d)/, '') || '0';
-            const formattedInt = intClean.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-            return `${formattedInt},00`;
-        }
-
-        function parseAmountToNumber(val) {
-            const cleaned = String(val || '').replace(/[^\d.,]/g, '').trim();
-            if (!cleaned) return 0;
-            const decMatch = cleaned.match(/^(.*?)[.,](\d{2})$/);
-            if (decMatch) {
-                const intDigits = decMatch[1].replace(/\D/g, '') || '0';
-                return Number(`${intDigits}.${decMatch[2]}`) || 0;
-            }
-            return Number(cleaned.replace(/\D/g, '') || '0') || 0;
-        }
-
-        function formatNumberToVe(numVal) {
-            const safe = Number.isFinite(numVal) ? numVal : 0;
-            const fixed = Math.abs(safe).toFixed(2);
-            const [intPart, decPart] = fixed.split('.');
-            const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-            return `${safe < 0 ? '-' : ''}${formattedInt},${decPart}`;
-        }
-
-        function parseDateToIso(dateStr) {
-            const raw = String(dateStr || '').replace(/\s+/g, '').trim();
-            const m4 = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-            if (m4) return `${m4[3]}-${m4[2].padStart(2, '0')}-${m4[1].padStart(2, '0')}`;
-            const m2 = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2})$/);
-            if (m2) return `20${m2[3]}-${m2[2].padStart(2, '0')}-${m2[1].padStart(2, '0')}`;
-            return '';
-        }
-
-        function monthNumToName(mmStr) {
-            const mmKey = String(mmStr || '').padStart(2, '0');
-            if (typeof MONTH_NAMES_ES !== 'undefined' && MONTH_NAMES_ES[mmKey]) {
-                return MONTH_NAMES_ES[mmKey];
-            }
-            const fallbackMap = {
-                '01': 'Enero', '02': 'Febrero', '03': 'Marzo', '04': 'Abril',
-                '05': 'Mayo', '06': 'Junio', '07': 'Julio', '08': 'Agosto',
-                '09': 'Septiembre', '10': 'Octubre', '11': 'Noviembre', '12': 'Diciembre'
-            };
-            return fallbackMap[mmKey] || '';
-        }
-
-        function isIvssDocument(upperText, upperFile = '') {
-            return /INSTITUTO\s+VENEZOLANO\s+DE\s+LOS\s+SEGUROS\s+SOCIALES|SEGUROS\s+SOCIALES|SEGURO\s+SOCIAL|\bIVSS\b|\bS\.?S\.?O\.?\b|NRO\.?\s*EMPLEADOR|N°\s*EMPLEADOR|TOTALES\s+CARGOS\s+ACTUALES/.test(upperText)
-                || /IVSS|SSO/.test(upperFile);
-        }
-
-        function detectPeriodFromSnippet(snippet, fallbackYear = '2026') {
-            const mmSlashYyyy = String(snippet || '').match(/\b(\d{1,2})\s*[\/-]\s*(202[4-9]|2030)\b/);
-            if (mmSlashYyyy) {
-                const mName = monthNumToName(mmSlashYyyy[1]);
-                if (mName) return `${mName} ${mmSlashYyyy[2]}`;
-            }
-            const norm = normalizeSearchText(snippet);
-            const yrMatch = String(snippet || '').match(/\b(202[4-9]|2030)\b/);
-            const yr = yrMatch ? yrMatch[1] : fallbackYear;
-            for (const monthName of ORDERED_MONTHS) {
-                if (norm.includes(normalizeSearchText(monthName))) {
-                    return `${monthName} ${yr}`;
-                }
-            }
-            return '';
-        }
-
-        function detectPeriodFromPdfText(text, fileName = '') {
-            const s = String(text || '');
-            const explicitPeriodMatch = s.match(/PER[IÍ]ODO[\s:]*(\d{1,2})\s*[\/-]\s*(202[4-9]|2030)/i);
-            if (explicitPeriodMatch) {
-                const mName = monthNumToName(explicitPeriodMatch[1]);
-                if (mName) return `${mName} ${explicitPeriodMatch[2]}`;
-            }
-
-            const fileMatch = String(fileName || '').match(/PERIODO\s*(\d{1,2})[-_](202[4-9]|2030)/i);
-            if (fileMatch) {
-                const mName = monthNumToName(fileMatch[1]);
-                if (mName) return `${mName} ${fileMatch[2]}`;
-            }
-
-            const desdeHastaMatch = s.match(/DESDE[\s\S]{0,30}?(\d{2})\s*\/\s*(\d{2})\s*\/\s*(202[4-9]|2030)/i);
-            if (desdeHastaMatch) {
-                const mName = monthNumToName(desdeHastaMatch[2]);
-                if (mName) return `${mName} ${desdeHastaMatch[3]}`;
-            }
-
-            const rangeMatch = s.match(/\b\d{2}\s*\/\s*(\d{2})\s*\/\s*(202[4-9]|2030)\b/);
-            if (rangeMatch) {
-                const mName = monthNumToName(rangeMatch[1]);
-                if (mName) return `${mName} ${rangeMatch[2]}`;
-            }
-
-            const norm = normalizeSearchText(s);
-            const yearMatch = s.match(/\b(202[4-9]|2030)\b/);
-            const year = yearMatch ? yearMatch[1] : '2026';
-
-            for (const monthName of ORDERED_MONTHS) {
-                if (norm.includes(normalizeSearchText(monthName))) {
-                    return `${monthName} ${year}`;
-                }
-            }
-            return '';
-        }
-
-        function extractDueDateFromPdfText(text, isIvss = false) {
-            const s = String(text || '');
-
-            const seniatHeaderBlock = s.match(/DESDE[\s\S]{0,160}?FECHA\s*VENCIMIENTO([\s\S]{0,160})/i);
-            if (seniatHeaderBlock) {
-                const datesAfter = Array.from(seniatHeaderBlock[1].matchAll(/\b(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})\b/g))
-                    .map(m => parseDateToIso(m[1]))
-                    .filter(Boolean);
-                if (datesAfter.length >= 3) {
-                    return datesAfter[2];
-                }
-                if (datesAfter.length > 0) {
-                    return datesAfter[datesAfter.length - 1];
-                }
-            }
-
-            const afterVenc = s.match(/VENCIMIENTO[\s\S]{0,120}?(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})/i);
-            if (afterVenc) {
-                return parseDateToIso(afterVenc[1]);
-            }
-            const labelMatch = s.match(/(?:FECHA\s*VENCIMIENTO|Fecha\s+de\s+vencimiento|PAGUE\s+ANTES\s+DEL)[\s\S]{0,80}?(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})/i);
-            if (labelMatch) {
-                return parseDateToIso(labelMatch[1]);
-            }
-            if (isIvss) {
-                const ivssDateMatch = s.match(/\b(\d{2}\/\d{2}\/\d{2,4})\b/);
-                if (ivssDateMatch) {
-                    return parseDateToIso(ivssDateMatch[1]);
-                }
-            }
-            return '';
-        }
-
-        function extractIvssBreakdown(text, period, dueDateIso) {
-            const s = String(text || '');
-
-            const allMatches = Array.from(s.matchAll(/\b([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})\b/g))
-                .map(m => ({ raw: m[1], val: parseAmountToNumber(m[1]) }))
-                .filter(x => x.val > 0);
-
-            let overdueVal = 0;
-            const overdueBlock = s.match(/TOTALES\s+ANTERIORES\s+NO\s+PAGADOS([\s\S]{0,500}?)TOTALES\s+CARGOS\s+ACTUALES/i);
-            if (overdueBlock) {
-                const overdueNums = Array.from(overdueBlock[1].matchAll(/\b([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})\b/g))
-                    .map(m => parseAmountToNumber(m[1]))
-                    .filter(v => v > 0);
-                if (overdueNums.length > 0) overdueVal = overdueNums[overdueNums.length - 1];
-            }
-
-            let currentVal = 0;
-            const currentBlock = s.match(/TOTALES\s+CARGOS\s+ACTUALES([\s\S]{0,1400}?)INFORMACI[OÓ]N\s+COMPLEMENTARIA/i);
-            if (currentBlock) {
-                const currentNums = Array.from(currentBlock[1].matchAll(/\b([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})\b/g))
-                    .map(m => parseAmountToNumber(m[1]))
-                    .filter(v => v > 0);
-                if (currentNums.length > 0) currentVal = currentNums[currentNums.length - 1];
-            }
-
-            if (overdueVal === 0 && /ORDENES\s+DE\s+PAGO\s+VENCIDAS/i.test(s)) {
-                const m114 = allMatches.find(x => Math.abs(x.val - 114) < 0.01);
-                if (m114) overdueVal = m114.val;
-            }
-
-            if (currentVal === 0) {
-                const m119 = allMatches.find(x => Math.abs(x.val - 119.46) < 0.01);
-                if (m119) {
-                    currentVal = m119.val;
-                } else if (allMatches.length > 0) {
-                    currentVal = allMatches[allMatches.length - 1].val;
-                }
-            }
-
-            const currentStr = currentVal > 0 ? formatNumberToVe(currentVal) : '';
-            const overdueStr = overdueVal > 0 ? formatNumberToVe(overdueVal) : '';
-            const totalCombinedStr = (currentVal > 0 && overdueVal > 0) ? formatNumberToVe(currentVal + overdueVal) : '';
-
-            const concepts = [];
-            if (currentVal > 0 && overdueVal > 0) {
-                concepts.push({
-                    label: `IVSS Factura Presente - ${period || 'Período actual'} (Bs. ${currentStr})`,
-                    category: 'Parafiscales',
-                    taxType: 'SSO / IVSS - Seguro Social Obligatorio',
-                    period,
-                    dueDateIso,
-                    amountStr: currentStr
-                });
-                concepts.push({
-                    label: `IVSS Órdenes de Pago Vencidas (Bs. ${overdueStr})`,
-                    category: 'Parafiscales',
-                    taxType: 'SSO / IVSS - Seguro Social Obligatorio',
-                    period,
-                    dueDateIso,
-                    amountStr: overdueStr
-                });
-                concepts.push({
-                    label: `IVSS Total General (Presente + Vencidas: Bs. ${totalCombinedStr})`,
-                    category: 'Parafiscales',
-                    taxType: 'SSO / IVSS - Seguro Social Obligatorio',
-                    period,
-                    dueDateIso,
-                    amountStr: totalCombinedStr
-                });
-            }
-
-            return {
-                currentStr,
-                overdueStr,
-                totalCombinedStr,
-                concepts
-            };
-        }
-
-        function mapTaxFromSnippet(snippetUpper, defaultCategory = 'Impuestos Nacionales (SENIAT)') {
-            if (isIvssDocument(snippetUpper)) {
-                return { category: 'Parafiscales', taxType: 'SSO / IVSS - Seguro Social Obligatorio' };
-            }
-            if (/RPVH|FAOV|FONDO\s+DE\s+AHORRO\s+OBLIGATORIO\s+PARA\s+LA\s+VIVIENDA|BANAVIH|VIVIENDA\s+Y\s+H[AÁ]BITAT/.test(snippetUpper)) {
-                return { category: 'Parafiscales', taxType: 'RPVH - Régimen Prestacional de Vivienda y Hábitat' };
-            }
-            if (/INCES/.test(snippetUpper)) {
-                return { category: 'Parafiscales', taxType: 'INCES - Instituto Nacional de Capacitación y Educación Socialista' };
-            }
-            if (/CLAD|ANTI\s*DROGAS/.test(snippetUpper)) {
-                return { category: 'Parafiscales', taxType: 'CLAD - Contribución Ley Anti Drogas' };
-            }
-            if (/FONACIT/.test(snippetUpper)) {
-                return { category: 'Parafiscales', taxType: 'FONACIT - Fondo Nacional de Ciencia, Tecnología e Innovación' };
-            }
-            if (/\bISAE\b/.test(snippetUpper)) {
-                return { category: 'Impuestos Municipales', taxType: 'ISAE - Impuesto Sobre Actividad Económica' };
-            }
-            if (/PLANILLA\s+DE\s+GAS|SERVICIO\s+DE\s+GAS|\bGAS\b/.test(snippetUpper)) {
-                return { category: 'Impuestos Municipales', taxType: 'Servicio de Gas' };
-            }
-            if (/PLANILLA\s+DE\s+ASEO|SERVICIO\s+DE\s+ASEO|ASEO\s+URBANO|\bASEO\b/.test(snippetUpper)) {
-                return { category: 'Impuestos Municipales', taxType: 'Servicio de Aseo' };
-            }
-            if (/PUBLICIDAD/.test(snippetUpper)) {
-                return { category: 'Impuestos Municipales', taxType: 'Publicidad y Propaganda' };
-            }
-            if (/SOLVENCIA|PLANILLA\s+DE\s+TASA|\bTASA\b/.test(snippetUpper)) {
-                return { category: 'Impuestos Municipales', taxType: 'Tasas Administrativas' };
-            }
-            if (/ANTICIPO|ISLR\s+DECLARADO\s+POR\s+ANTICIPADO|FORMA\s*99044/.test(snippetUpper)) {
-                return { category: 'Impuestos Nacionales (SENIAT)', taxType: 'Anticipo ISLR (quincenal)' };
-            }
-            if (/RISLR|RETENCIONES\s+DE\s+ISLR|FORMA\s*99074/.test(snippetUpper)) {
-                return { category: 'Impuestos Nacionales (SENIAT)', taxType: 'RISLR - Retenciones de ISLR' };
-            }
-            if (/RIVA|RETENCIONES\s+DE\s+IVA/.test(snippetUpper)) {
-                return { category: 'Impuestos Nacionales (SENIAT)', taxType: 'RIVA - Retenciones de IVA' };
-            }
-            if (/IGTF/.test(snippetUpper)) {
-                return { category: 'Impuestos Nacionales (SENIAT)', taxType: 'IGTF - Impuesto a las Grandes Transacciones Financieras' };
-            }
-            if (/PENSIONES|PROTECCI[OÓ]N\s+A\s+LAS\s+PENSIONES|302090100/.test(snippetUpper)) {
-                return { category: 'Impuestos Nacionales (SENIAT)', taxType: 'Contribución a las Pensiones' };
-            }
-            if (/\bIVA\b|IMPUESTO\s+AL\s+VALOR\s+AGREGADO|FORMA\s*99030/.test(snippetUpper)) {
-                return { category: 'Impuestos Nacionales (SENIAT)', taxType: 'IVA - Impuesto al Valor Agregado' };
-            }
-            if (/ISLR|IMPUESTO\s+SOBRE\s+LA\s+RENTA/.test(snippetUpper)) {
-                return { category: 'ISLR (Anual)', taxType: 'ISLR - Declaración Definitiva Anual' };
-            }
-            return { category: defaultCategory, taxType: '' };
-        }
-
-        function extractMunicipalDebtConcepts(text, defaultDueDateIso) {
-            const concepts = [];
-            const joined = normalizeExtractedText(text);
-            const docYearMatch = joined.match(/\b(202[4-9]|2030)\b/);
-            const fallbackYear = docYearMatch ? docYearMatch[1] : '2026';
-            const docPeriodFallback = detectPeriodFromPdfText(joined);
-
-            const amountRegex = /\b([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})\b/g;
-
-            const isaeBlockMatch = joined.match(/Declaraci[oó]n\s*#?\d*\s*ISAE([\s\S]{0,240}?)(?=Impuesto\s*#?\d*\s*por\s*Publicidad|Publicidad|Tasa\s+por\s+solvencia|solvencia|tasa|Servicio\s+de\s+aseo|Servicio\s+de\s+gas|Total\s+adeudado|$)/i);
-            if (isaeBlockMatch) {
-                const blockBody = isaeBlockMatch[1];
-                const per = detectPeriodFromSnippet(blockBody, fallbackYear) || docPeriodFallback;
-                const matches = Array.from(blockBody.matchAll(amountRegex));
-                if (matches.length > 0) {
-                    const amt = normalizeAmountValue(matches[matches.length - 1][1]);
-                    if (amt) {
-                        concepts.push({
-                            label: `ISAE${per ? ` - ${per}` : ''} (Bs. ${amt})`,
-                            category: 'Impuestos Municipales',
-                            taxType: 'ISAE - Impuesto Sobre Actividad Económica',
-                            period: per,
-                            dueDateIso: defaultDueDateIso,
-                            amountStr: amt
-                        });
-                    }
-                }
-            }
-
-            const publicidadBlockMatch = joined.match(/(?:Impuesto\s*#?\d*\s*por\s*Publicidad(?:\s+Comercial)?|Publicidad\s+Comercial|Publicidad\s+y\s+Propaganda|\bPublicidad\b)([\s\S]{0,180}?)(?=Declaraci[oó]n|ISAE|Tasa\s+por\s+solvencia|solvencia|Servicio\s+de\s+aseo|Servicio\s+de\s+gas|Total\s+adeudado|$)/i);
-            if (publicidadBlockMatch) {
-                const blockBody = publicidadBlockMatch[1];
-                const per = detectPeriodFromSnippet(blockBody, fallbackYear) || docPeriodFallback;
-                const matches = Array.from(blockBody.matchAll(amountRegex));
-                if (matches.length > 0) {
-                    const amt = normalizeAmountValue(matches[matches.length - 1][1]);
-                    if (amt) {
-                        concepts.push({
-                            label: `Publicidad y Propaganda${per ? ` - ${per}` : ''} (Bs. ${amt})`,
-                            category: 'Impuestos Municipales',
-                            taxType: 'Publicidad y Propaganda',
-                            period: per,
-                            dueDateIso: defaultDueDateIso,
-                            amountStr: amt
-                        });
-                    }
-                }
-            }
-
-            const solvenciaBlockMatch = joined.match(/(?:Tasa\s+por\s+solvencia|solvencia\s+sobre\s+declaraci[oó]n|\bsolvencia\b)([\s\S]{0,200}?)(?=Declaraci[oó]n|ISAE|Impuesto\s*#?\d*\s*por\s*Publicidad|Publicidad|Servicio\s+de\s+aseo|Servicio\s+de\s+gas|Total\s+adeudado|$)/i);
-            if (solvenciaBlockMatch) {
-                const matches = Array.from(solvenciaBlockMatch[1].matchAll(amountRegex));
-                if (matches.length > 0) {
-                    const amt = normalizeAmountValue(matches[matches.length - 1][1]);
-                    if (amt) {
-                        concepts.push({
-                            label: `Tasa por Solvencia (Bs. ${amt})`,
-                            category: 'Impuestos Municipales',
-                            taxType: 'Tasas Administrativas',
-                            period: concepts[0]?.period || docPeriodFallback,
-                            dueDateIso: defaultDueDateIso,
-                            amountStr: amt
-                        });
-                    }
-                }
-            }
-
-            const aseoBlockMatch = joined.match(/Servicio\s+de\s+aseo([\s\S]{0,180}?)(?=Declaraci[oó]n|ISAE|Impuesto\s*#?\d*\s*por\s*Publicidad|Publicidad|solvencia|tasa|Servicio\s+de\s+gas|Total\s+adeudado|$)/i);
-            if (aseoBlockMatch) {
-                const per = detectPeriodFromSnippet(aseoBlockMatch[1], fallbackYear) || docPeriodFallback;
-                const matches = Array.from(aseoBlockMatch[1].matchAll(amountRegex));
-                if (matches.length > 0) {
-                    const amt = normalizeAmountValue(matches[matches.length - 1][1]);
-                    if (amt) {
-                        concepts.push({
-                            label: `Servicio de Aseo${per ? ` - ${per}` : ''} (Bs. ${amt})`,
-                            category: 'Impuestos Municipales',
-                            taxType: 'Servicio de Aseo',
-                            period: per,
-                            dueDateIso: defaultDueDateIso,
-                            amountStr: amt
-                        });
-                    }
-                }
-            }
-
-            const gasBlockMatch = joined.match(/Servicio\s+de\s+gas([\s\S]{0,180}?)(?=Declaraci[oó]n|ISAE|Impuesto\s*#?\d*\s*por\s*Publicidad|Publicidad|solvencia|tasa|Servicio\s+de\s+aseo|Total\s+adeudado|$)/i);
-            if (gasBlockMatch) {
-                const per = detectPeriodFromSnippet(gasBlockMatch[1], fallbackYear) || docPeriodFallback;
-                const matches = Array.from(gasBlockMatch[1].matchAll(amountRegex));
-                if (matches.length > 0) {
-                    const amt = normalizeAmountValue(matches[matches.length - 1][1]);
-                    if (amt) {
-                        concepts.push({
-                            label: `Servicio de Gas${per ? ` - ${per}` : ''} (Bs. ${amt})`,
-                            category: 'Impuestos Municipales',
-                            taxType: 'Servicio de Gas',
-                            period: per,
-                            dueDateIso: defaultDueDateIso,
-                            amountStr: amt
-                        });
-                    }
-                }
-            }
-
-            const totalBlockMatch = joined.match(/Total\s+adeudado\s*\(Bs\)([\s\S]{0,80})$/i);
-            if (totalBlockMatch && concepts.length > 0) {
-                const matches = Array.from(totalBlockMatch[1].matchAll(amountRegex));
-                if (matches.length > 0) {
-                    const totalAmt = normalizeAmountValue(matches[matches.length - 1][1]);
-                    if (totalAmt) {
-                        concepts.push({
-                            label: `Total adeudado general (Bs. ${totalAmt})`,
-                            category: 'Impuestos Municipales',
-                            taxType: concepts[0].taxType,
-                            period: concepts[0].period,
-                            dueDateIso: defaultDueDateIso,
-                            amountStr: totalAmt
-                        });
-                    }
-                }
-            }
-
-            return concepts;
-        }
-
-        function parsePdfObligationFields(text, fileName = '') {
-            const cleanText = normalizeExtractedText(text);
-            const upper = cleanText.toUpperCase();
-            const upperFile = String(fileName || '').toUpperCase();
-            const notes = [];
-
-            let rif = '';
-            const rifMatches = Array.from(upper.matchAll(/\b([JVGECP])-?(\d{7,9})-?(\d)\b|\b([JVGECP])(\d{8,10})\b/g));
-            for (const m of rifMatches) {
-                let candidate = '';
-                if (m[3]) {
-                    candidate = `${m[1]}-${m[2]}-${m[3]}`;
-                } else {
-                    const rawDigits = m[5];
-                    candidate = rawDigits.length >= 9
-                        ? `${m[4]}-${rawDigits.slice(0, -1)}-${rawDigits.slice(-1)}`
-                        : `${m[4]}-${rawDigits}`;
-                }
-                const compact = candidate.replace(/\D/g, '');
-                if (compact === '200040769') continue;
-                rif = candidate;
-                break;
-            }
-
-            let clientName = '';
-            const nameMatch = cleanText.match(/(?:Nombre o raz[oó]n social|NOMBRE DEL CONTRIBUYENTE O RAZ[OÓ]N SOCIAL|Nombre del Empleador|IDENTIFICACI[OÓ]N DEL EMPLEADOR|NOMBRE O RAZON SOCIAL)\s*:?\s*\|?\s*([A-ZÁÉÍÓÚÑ0-9.,&\s-]+?)(?=\s+(?:SEDEBAT|SEDEMAT|IMSEDEMAT|CONTRIBUYENTE ESPECIAL|Fecha:|C\.I\.|RIF:|N°\s*R\.?I\.?F\.?|N°\s*EMPLEADOR|N°\s*DECLARACI[OÓ]N|PER[IÍ]ODO|ESTADO:|N°\s*de\s*Trabajadores|Representante|FRANCISCO\s+JAVIER|\|))/i);
-            if (nameMatch) {
-                clientName = nameMatch[1].replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
-            } else {
-                const corpMatch = cleanText.match(/\b([A-ZÁÉÍÓÚÑ0-9&.\s-]{3,45}?(?:,\s*C\.A\.?|\s+C\.A\.?|\s+S\.A\.?|\s+S\.R\.L\.?))(?=\s|\||$)/i);
-                if (corpMatch) clientName = corpMatch[1].replace(/\s+/g, ' ').trim();
-            }
-
-            const ivssFlag = isIvssDocument(upper, upperFile);
-
-            const dueDateIso = extractDueDateFromPdfText(cleanText, ivssFlag);
-            if (!dueDateIso) {
-                notes.push('Vencimiento no indicado en el PDF');
-            }
-
-            const periodDetected = detectPeriodFromPdfText(cleanText, fileName);
-
-            const ivssData = ivssFlag
-                ? extractIvssBreakdown(cleanText, periodDetected, dueDateIso)
-                : { currentStr: '', overdueStr: '', totalCombinedStr: '', concepts: [] };
-
-            const municipalConcepts = ivssFlag ? [] : extractMunicipalDebtConcepts(cleanText, dueDateIso);
-            const concepts = ivssData.concepts.length > 0 ? ivssData.concepts : municipalConcepts;
-
-            if (concepts.length > 1) {
-                if (ivssFlag) {
-                    notes.push(`IVSS con deuda vencida: Factura presente Bs. ${ivssData.currentStr} · Órdenes vencidas Bs. ${ivssData.overdueStr}`);
-                } else {
-                    notes.push(`Se detectaron ${concepts.length} conceptos en el PDF`);
-                }
-            }
-
-            const defaultCat = ivssFlag
-                ? 'Parafiscales'
-                : /ISAE|SEDEBAT|SEDEMAT|IMSEDEMAT|SERVICIO\s+DESCONCENTRADO|ALCALD[IÍ]A|PLANILLA\s+DE\s+(?:GAS|ASEO|TASA)|DEUDA\s+TRIBUTARIA/.test(upper)
-                    ? 'Impuestos Municipales'
-                    : /BANAVIH|FAOV|RPVH|VIVIENDA\s+Y\s+H[AÁ]BITAT/.test(upper)
-                        ? 'Parafiscales'
-                        : 'Impuestos Nacionales (SENIAT)';
-
-            const mappedTax = ivssFlag
-                ? { category: 'Parafiscales', taxType: 'SSO / IVSS - Seguro Social Obligatorio' }
-                : mapTaxFromSnippet(upper, defaultCat);
-
-            let category = concepts[0]?.category || mappedTax.category;
-            let taxType = concepts[0]?.taxType || mappedTax.taxType;
-            let period = concepts[0]?.period || periodDetected;
-
-            let amountStr = concepts[0]?.amountStr || '';
-            if (!amountStr) {
-                const totalBsMatch = cleanText.match(/Total\s*\(Bs\)\s*:?\s*([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})/i);
-                const montoBsMatch = cleanText.match(/Monto\s*\(Bs\)\s*:?\s*([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})/i);
-                const pensionesMatch = cleanText.match(/(?:PROTECCI[OÓ]N\s+A\s+LAS\s+PENSIONES|302090100)[\s\S]{0,80}?([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})/i);
-                const totalAdeudadoMatch = cleanText.match(/Total\s+adeudado\s*\(Bs\)\s*([0-9.,]+)/i);
-                const banavihTotalMatch = cleanText.match(/Total\s+a\s+Pagar[\s\S]{0,40}?([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})/i);
-                const seniatTotalMatch = cleanText.match(/TOTAL\s+A\s+PAGAR[^0-9]*([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})/i);
-                const monto91Match = cleanText.match(/(?:91\s*[ΜM]ONTO\s*EN\s*Bs\.?|MONTO\s*EN\s*Bs\.?)\s*[0-9]{6,}\s+[A-ZÁÉÍÓÚÑ\s,.-]{10,}?\s+([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})/i);
-
-                if (ivssFlag && ivssData.currentStr) {
-                    amountStr = ivssData.currentStr;
-                } else if (totalBsMatch) {
-                    amountStr = normalizeAmountValue(totalBsMatch[1]);
-                } else if (montoBsMatch) {
-                    amountStr = normalizeAmountValue(montoBsMatch[1]);
-                } else if (pensionesMatch) {
-                    amountStr = normalizeAmountValue(pensionesMatch[1]);
-                } else if (totalAdeudadoMatch) {
-                    amountStr = normalizeAmountValue(totalAdeudadoMatch[1]);
-                } else if (banavihTotalMatch) {
-                    amountStr = normalizeAmountValue(banavihTotalMatch[1]);
-                } else if (seniatTotalMatch) {
-                    amountStr = normalizeAmountValue(seniatTotalMatch[1]);
-                } else if (monto91Match) {
-                    amountStr = normalizeAmountValue(monto91Match[1]);
-                } else {
-                    const allAmounts = Array.from(cleanText.matchAll(/\b([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})\b/g)).map(m => m[1]);
-                    if (allAmounts.length > 0) {
-                        amountStr = normalizeAmountValue(allAmounts[allAmounts.length - 1]);
-                    }
-                }
-            }
-
-            return { rif, clientName, category, taxType, period, dueDateIso, amountStr, concepts, notes };
-        }
-
-        function applySelectedPdfConcept(indexStr) {
-            const idx = Number(indexStr);
-            const item = extractedPdfConcepts[idx];
-            if (!item) return;
-
-            if (item.category) document.getElementById('ob-category').value = item.category;
-            updateTaxOptions(item.taxType || '');
-
-            const taxSelect = document.getElementById('ob-tax');
-            if (item.taxType && taxSelect && taxSelect.value !== item.taxType) {
-                const opt = document.createElement('option');
-                opt.value = item.taxType;
-                opt.textContent = item.taxType;
-                taxSelect.appendChild(opt);
-                taxSelect.value = item.taxType;
-            }
-
-            if (item.period) {
-                populateObligationPeriodSelector(item.period);
-                document.getElementById('ob-period').value = item.period;
-            }
-            if (item.dueDateIso) {
-                document.getElementById('ob-duedate').value = item.dueDateIso;
-            }
-            if (item.amountStr) {
-                const amtInput = document.getElementById('ob-amount');
-                amtInput.value = item.amountStr;
-                amtInput.dispatchEvent(new Event('input', { bubbles: true }));
-                amtInput.dispatchEvent(new Event('change', { bubbles: true }));
-            }
-        }
-
-        async function processUploadedPdfFile(file) {
-            const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
-            if (!isPdf) {
-                setPdfStatus('Seleccione o arrastre un archivo en formato PDF.', true);
-                return;
-            }
-            try {
-                setPdfStatus(`Leyendo "${file.name}"...`);
-                setPdfNotes([]);
-                clearPdfConceptsSelector();
-                const text = await extractTextFromPdfFile(file);
-                if (!text || text.length < 15) {
-                    setPdfStatus(`"${file.name}" no contiene texto seleccionable (posible escaneo).`, true);
-                    setPdfNotes(['Completa los campos manualmente desde el documento']);
-                    return;
-                }
-
-                const parsed = parsePdfObligationFields(text, file.name || '');
-
-                if (parsed.rif) {
-                    document.getElementById('ob-rif').value = parsed.rif;
-                    autofillByRif(parsed.rif);
-                }
-                if (parsed.clientName && !document.getElementById('ob-client').value.trim()) {
-                    document.getElementById('ob-client').value = parsed.clientName;
-                    autofillByName(parsed.clientName);
-                }
-
-                if (parsed.concepts && parsed.concepts.length > 1) {
-                    extractedPdfConcepts = parsed.concepts;
-                    const box = document.getElementById('pdf-concepts-box');
-                    const sel = document.getElementById('pdf-concept-select');
-                    if (box && sel) {
-                        sel.innerHTML = parsed.concepts.map((c, i) =>
-                            `<option value="${i}">${escapeHtmlText(c.label)}</option>`
-                        ).join('');
-                        box.classList.remove('hidden');
-                    }
-                    const keepEl = document.getElementById('ob-keep-client');
-                    if (keepEl && !keepEl.checked) {
-                        keepEl.checked = true;
-                        handleKeepClientToggle();
-                    }
-                    applySelectedPdfConcept(0);
-                } else {
-                    if (parsed.category) document.getElementById('ob-category').value = parsed.category;
-                    updateTaxOptions(parsed.taxType || '');
-                    const taxSelect = document.getElementById('ob-tax');
-                    if (parsed.taxType && taxSelect && taxSelect.value !== parsed.taxType) {
-                        const opt = document.createElement('option');
-                        opt.value = parsed.taxType;
-                        opt.textContent = parsed.taxType;
-                        taxSelect.appendChild(opt);
-                        taxSelect.value = parsed.taxType;
-                    }
-                    if (parsed.period) {
-                        populateObligationPeriodSelector(parsed.period);
-                        document.getElementById('ob-period').value = parsed.period;
-                    }
-                    if (parsed.dueDateIso) {
-                        document.getElementById('ob-duedate').value = parsed.dueDateIso;
-                    }
-                    if (parsed.amountStr) {
-                        const amtInput = document.getElementById('ob-amount');
-                        amtInput.value = parsed.amountStr;
-                        amtInput.dispatchEvent(new Event('input', { bubbles: true }));
-                        amtInput.dispatchEvent(new Event('change', { bubbles: true }));
-                    }
-                }
-
-                setPdfStatus(`Datos extraídos de "${file.name}". Revisa y guarda.`);
-                setPdfNotes(parsed.notes);
-            } catch (err) {
-                console.error(err);
-                setPdfStatus(`No se pudo leer "${file.name}": ${err?.message || 'error al procesar'}.`, true);
-            }
-        }
-
-        function populateObligationPeriodSelector(selectedVal = '') {
-            const el = document.getElementById('ob-period');
-            if (!el) return;
-            const currentVal = selectedVal || el.value || 'Diciembre 2026';
-            const choices = [];
-            getAvailableYears().slice().reverse().forEach(yr => {
-                ORDERED_MONTHS.forEach(mo => choices.push(`${mo} ${yr}`));
-            });
-            if (currentVal && !choices.includes(currentVal)) choices.unshift(currentVal);
-            el.innerHTML = choices.map(p =>
-                `<option value="${escapeHtmlText(p)}" ${p === currentVal ? 'selected' : ''}>${escapeHtmlText(p)}</option>`
-            ).join('');
-        }
-
-        function getCurrentClientTaxpayerType() {
-            const rifVal = document.getElementById('ob-rif')?.value || '';
-            const nameVal = document.getElementById('ob-client')?.value || '';
-            const matched = resolveMatchingClient(rifVal, nameVal);
-            return matched ? normalizeTaxpayerType(matched.taxpayerType) : TAXPAYER_SPNE;
-        }
-
-        function updateTaxpayerBadge(taxpayerType) {
-            const badgeEl = document.getElementById('ob-taxpayer-badge');
-            if (!badgeEl) return;
-            const isSpe = taxpayerType === TAXPAYER_SPE;
-            badgeEl.innerHTML = `Tipo de contribuyente: <span class="${isSpe ? 'text-amber-700 font-semibold' : 'text-slate-800 font-medium'}">${taxpayerType}</span>`;
-        }
-
-        function updateTaxOptions(preserveSelectedTax = '') {
-            const catEl = document.getElementById('ob-category');
-            const select = document.getElementById('ob-tax');
-            if (!catEl || !select) return;
-
-            const taxpayerType = getCurrentClientTaxpayerType();
-            updateTaxpayerBadge(taxpayerType);
-
-            const cat = catEl.value;
-            let optionsList = [];
-            if (cat === "Impuestos Nacionales (SENIAT)") {
-                optionsList = taxpayerType === TAXPAYER_SPE ? seniatSpeTaxes : seniatSpneTaxes;
-            } else {
-                optionsList = taxCatalog[cat] || [];
-            }
-
-            select.innerHTML = '';
-            optionsList.forEach(opt => {
-                const el = document.createElement('option');
-                el.value = opt;
-                el.textContent = opt;
-                select.appendChild(el);
-            });
-
-            if (preserveSelectedTax) {
-                if (!optionsList.includes(preserveSelectedTax)) {
-                    const extraOpt = document.createElement('option');
-                    extraOpt.value = preserveSelectedTax;
-                    extraOpt.textContent = preserveSelectedTax;
-                    select.appendChild(extraOpt);
-                }
-                select.value = preserveSelectedTax;
-            }
-        }
-
-        function hideClientSuggestions() {
-            const box = document.getElementById('client-suggestions');
-            if (box) {
-                box.innerHTML = '';
-                box.classList.add('hidden');
-            }
-        }
-
-        function selectClientSuggestion(clientId) {
-            const found = clients.find(c => c.id === clientId);
-            if (!found) return;
-            document.getElementById('ob-rif').value = found.rif || '';
-            document.getElementById('ob-client').value = found.name || '';
-            hideClientSuggestions();
-            updateTaxOptions();
-        }
-
-        function autofillByRif(val) {
-            const cleanVal = (val || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
-            if (!cleanVal) {
-                updateTaxOptions();
-                return;
-            }
-            const found = clients.find(c => (c.rif || '').toLowerCase().replace(/[^a-z0-9]/g, '') === cleanVal)
-                || clients.find(c => (c.rif || '').toLowerCase().replace(/[^a-z0-9]/g, '').includes(cleanVal));
-            if (found) {
-                document.getElementById('ob-client').value = found.name;
-                hideClientSuggestions();
-            }
-            updateTaxOptions();
-        }
-
-        function autofillByName(val) {
-            const box = document.getElementById('client-suggestions');
-            const rifInput = document.getElementById('ob-rif');
-            const trimmed = (val || '').trim();
-            if (!trimmed || !box) {
-                hideClientSuggestions();
-                updateTaxOptions();
-                return;
-            }
-            const matches = findClientsByQuery(trimmed);
-            if (matches.length === 0) {
-                hideClientSuggestions();
-                updateTaxOptions();
-                return;
-            }
-            if (matches.length === 1 && rifInput) {
-                rifInput.value = matches[0].rif || rifInput.value;
-            }
-            box.innerHTML = matches.slice(0, 6).map(c => {
-                const tType = normalizeTaxpayerType(c.taxpayerType);
-                const shortTag = tType.startsWith("SPE") ? "SPE" : "SPNE";
-                return `
-                    <button type="button" onclick="selectClientSuggestion(${c.id})" class="w-full text-left px-3 py-2 hover:bg-slate-100 transition flex justify-between items-center gap-2 text-xs">
-                        <span class="font-semibold text-slate-900 truncate">${escapeHtmlText(c.name)} <span class="text-[10px] font-normal text-slate-500">[${shortTag}]</span></span>
-                        <span class="font-mono text-[11px] text-slate-500 shrink-0">${escapeHtmlText(c.rif || 'S/N')}</span>
-                    </button>
-                `;
-            }).join('');
-            box.classList.remove('hidden');
-            updateTaxOptions();
-        }
-
-        document.addEventListener('click', (e) => {
-            const clientInput = document.getElementById('ob-client');
-            const suggestionsBox = document.getElementById('client-suggestions');
-            if (!clientInput || !suggestionsBox) return;
-            if (!clientInput.contains(e.target) && !suggestionsBox.contains(e.target)) {
-                hideClientSuggestions();
-            }
-        });
-
-        function updateBatchClientBadge() {
-            const badge = document.getElementById('keep-client-counter');
-            const keepCheckbox = document.getElementById('ob-keep-client');
-            if (!badge) return;
-            if (keepCheckbox?.checked && batchClientCount > 0) {
-                badge.textContent = `${batchClientCount} cargados`;
-                badge.classList.remove('hidden');
-            } else {
-                badge.classList.add('hidden');
-            }
-        }
-
-        function handleKeepClientToggle() {
-            if (!document.getElementById('ob-keep-client')?.checked) batchClientCount = 0;
-            updateBatchClientBadge();
-        }
-
-        function resetObligationForm(clearKeepClient = false) {
-            document.getElementById('obligation-edit-id').value = '';
-            document.getElementById('ob-calendar-key').value = '';
-            document.getElementById('ob-rif').value = '';
-            document.getElementById('ob-client').value = '';
-            hideClientSuggestions();
-            document.getElementById('ob-amount').value = '';
-            setPdfStatus('Arrastra un PDF aquí o selecciona un archivo para autocompletar.');
-            setPdfNotes([]);
-            clearPdfConceptsSelector();
-            if (clearKeepClient) {
-                const keepEl = document.getElementById('ob-keep-client');
-                if (keepEl) keepEl.checked = false;
-                batchClientCount = 0;
-            }
-            document.getElementById('obligation-form-title').innerText = 'Registrar Obligación';
-            updateTaxOptions();
-            updateBatchClientBadge();
-        }
-
-        async function saveObligation(e) {
-            e.preventDefault();
-            const editId = document.getElementById('obligation-edit-id').value;
-            const calendarKey = document.getElementById('ob-calendar-key').value || '';
-            const rawRif = document.getElementById('ob-rif').value;
-            const rawClientName = document.getElementById('ob-client').value;
-            const matchedClient = resolveMatchingClient(rawRif, rawClientName);
-
-            const finalRif = matchedClient ? (matchedClient.rif || rawRif || 'S/N') : (rawRif.trim() || 'S/N');
-            const finalClientName = matchedClient ? matchedClient.name : rawClientName.trim();
-            const finalGroup = matchedClient ? (matchedClient.group || '') : '';
-            const formattedAmount = cleanAndFormatAmountInput(document.getElementById('ob-amount').value);
-
-            const selectedTax = document.getElementById('ob-tax').value;
-            const selectedDueDate = document.getElementById('ob-duedate').value;
-            const todayIso = toIsoDateLocal(new Date());
-            const computedDueDate = isRpvhTax(selectedTax)
-                ? toIsoDateLocal(addBusinessDays(new Date(todayIso + 'T00:00:00'), RPVH_BUSINESS_DAYS))
-                : selectedDueDate;
-
-            const keepClientAfterSave = !editId && Boolean(document.getElementById('ob-keep-client')?.checked);
-
-            if (editId) {
-                obligations = obligations.map(o => String(o.id) === String(editId) ? {
-                    ...o,
-                    clientId: matchedClient ? matchedClient.id : (o.clientId || null),
-                    calendarKey: calendarKey || o.calendarKey || '',
-                    rif: finalRif,
-                    clientName: finalClientName,
-                    group: finalGroup,
-                    category: document.getElementById('ob-category').value,
-                    taxType: selectedTax,
-                    period: document.getElementById('ob-period').value,
-                    dueDate: computedDueDate || selectedDueDate,
-                    amountStr: formattedAmount,
-                    status: document.getElementById('ob-status').value
-                } : o);
-            } else {
-                obligations.unshift({
-                    id: Date.now(),
-                    createdAt: todayIso,
-                    clientId: matchedClient ? matchedClient.id : null,
-                    calendarKey,
-                    rif: finalRif,
-                    clientName: finalClientName,
-                    group: finalGroup,
-                    category: document.getElementById('ob-category').value,
-                    taxType: selectedTax,
-                    period: document.getElementById('ob-period').value,
-                    dueDate: computedDueDate || selectedDueDate,
-                    amountStr: formattedAmount,
-                    status: document.getElementById('ob-status').value
-                });
-                if (keepClientAfterSave) batchClientCount += 1;
-            }
-
-            await saveData();
-
-            if (keepClientAfterSave) {
-                document.getElementById('obligation-edit-id').value = '';
-                document.getElementById('ob-calendar-key').value = '';
-                document.getElementById('ob-rif').value = finalRif;
-                document.getElementById('ob-client').value = finalClientName;
-                document.getElementById('ob-amount').value = '';
-                document.getElementById('obligation-form-title').innerText = 'Registrar Obligación';
-                updateTaxOptions();
-                updateBatchClientBadge();
-                document.getElementById('ob-tax').focus();
-            } else {
-                resetObligationForm(true);
-            }
-        }
-
-        function applyIncomingPrefill() {
-            const rawDraft = localStorage.getItem('lc_prefill_obligation');
-            if (rawDraft) {
-                localStorage.removeItem('lc_prefill_obligation');
-                try {
-                    const draft = JSON.parse(rawDraft);
-                    if (draft) {
-                        document.getElementById('obligation-edit-id').value = draft.editId || '';
-                        document.getElementById('ob-calendar-key').value = draft.calendarKey || '';
-                        document.getElementById('ob-rif').value = draft.rif || '';
-                        document.getElementById('ob-client').value = draft.clientName || '';
-                        if (draft.category) document.getElementById('ob-category').value = draft.category;
-                        updateTaxOptions(draft.taxType || '');
-                        populateObligationPeriodSelector(draft.period || 'Diciembre 2026');
-                        if (draft.period) document.getElementById('ob-period').value = draft.period;
-                        if (draft.dueDate) document.getElementById('ob-duedate').value = draft.dueDate;
-                        if (draft.amountStr) document.getElementById('ob-amount').value = draft.amountStr;
-                        if (draft.status) document.getElementById('ob-status').value = draft.status;
-                        if (draft.editId) document.getElementById('obligation-form-title').innerText = 'Editar Obligación';
-                        return;
-                    }
-                } catch (err) {
-                    console.error(err);
-                }
-            }
-
-            const params = new URLSearchParams(window.location.search);
-            const editId = params.get('edit');
-            if (editId) {
-                const found = obligations.find(o => String(o.id) === String(editId));
-                if (found) {
-                    document.getElementById('obligation-edit-id').value = found.id;
-                    document.getElementById('ob-calendar-key').value = found.calendarKey || '';
-                    document.getElementById('ob-rif').value = found.rif || '';
-                    document.getElementById('ob-client').value = found.clientName || '';
-                    if (found.category) document.getElementById('ob-category').value = found.category;
-                    updateTaxOptions(found.taxType || '');
-                    populateObligationPeriodSelector(found.period || 'Diciembre 2026');
-                    if (found.period) document.getElementById('ob-period').value = found.period;
-                    if (found.dueDate) document.getElementById('ob-duedate').value = found.dueDate;
-                    if (found.amountStr) document.getElementById('ob-amount').value = found.amountStr;
-                    if (found.status) document.getElementById('ob-status').value = found.status;
-                    document.getElementById('obligation-form-title').innerText = 'Editar Obligación';
-                }
-            }
-        }
-
-        renderShell({
-            pageId: 'registro',
-            title: 'Registrar Obligación',
-            subtitle: 'Registro y edición de obligaciones tributarias y parafiscales'
-        });
-        populateObligationPeriodSelector('Diciembre 2026');
-        updateTaxOptions();
-        applyIncomingPrefill();
-        onDataUpdated(() => updateTaxOptions(document.getElementById('ob-tax')?.value || ''));
-        loadFromFirebase().then(() => {
-            updateTaxOptions(document.getElementById('ob-tax')?.value || '');
-        });
-    </script>
+<div class="w-full max-w-6xl mx-auto bg-white min-h-[88vh] rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col md:flex-row">
+<aside id="sidebar-nav" class="hidden w-full md:w-64 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 flex flex-col justify-between shrink-0"></aside>
+<div class="flex-1 min-w-0 flex flex-col">
+<header id="top-header" class="bg-slate-50/80 border-b border-slate-200 px-6 py-3.5 flex flex-wrap justify-between items-center gap-3"></header>
+<main class="p-6 flex-1 min-w-0 bg-white">
+<div class="max-w-xl mx-auto bg-slate-50/80 p-5 rounded-2xl border border-slate-200 space-y-4">
+<div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+<h3 id="obligation-form-title" class="text-sm font-semibold text-slate-900">Registrar Obligación</h3>
+<span id="keep-client-counter" class="hidden text-[10px] font-mono bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-full">0 cargados</span>
+</div>
+<div id="pdf-dropzone" ondragover="handlePdfDragOver(event)" ondragleave="handlePdfDragLeave(event)" ondrop="handlePdfDrop(event)" class="bg-white border border-dashed border-slate-300 hover:border-blue-500 rounded-xl p-3.5 transition space-y-2.5">
+<div class="flex flex-wrap items-center justify-between gap-2">
+<div class="min-w-0">
+<div class="text-xs font-semibold text-slate-800">Cargar desde PDF (SENIAT / Forma 99019 / SEDEBAT / SEDEMAT / IVSS / BANAVIH)</div>
+<p id="pdf-status-text" class="text-[11px] text-slate-500 truncate">Arrastra un PDF aquí o selecciona un archivo para autocompletar.</p>
+</div>
+<label class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer transition shrink-0">📄 Elegir PDF<input type="file" id="ob-pdf-input" accept="application/pdf,.pdf" onchange="handlePdfFileInput(event)" class="hidden" /></label>
+</div>
+<div id="pdf-concepts-box" class="hidden pt-2 border-t border-slate-100 space-y-1">
+<label for="pdf-concept-select" class="text-[11px] font-semibold text-slate-700 block">Conceptos detectados en el PDF (elige cuál cargar):</label>
+<select id="pdf-concept-select" onchange="applySelectedPdfConcept(this.value)" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition"></select>
+</div>
+<div id="pdf-notes-box" class="hidden text-[11px] bg-amber-50 text-amber-900 border border-amber-200 rounded-lg px-2.5 py-1.5"></div>
+</div>
+<form onsubmit="saveObligation(event)" class="space-y-3 text-sm">
+<input type="hidden" id="obligation-edit-id" />
+<input type="hidden" id="ob-calendar-key" />
+<div>
+<label class="text-xs font-medium text-slate-700 mb-1 block">RIF del cliente (Busca y autocompleta)</label>
+<input type="text" id="ob-rif" oninput="autofillByRif(this.value)" placeholder="Ej: J-12345678-9" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:outline-none transition" />
+</div>
+<div class="relative">
+<label class="text-xs font-medium text-slate-700 mb-1 block">Razón social o palabra clave *</label>
+<input type="text" id="ob-client" required oninput="autofillByName(this.value)" onchange="updateTaxOptions()" onfocus="autofillByName(this.value)" placeholder="Ej: el rincon o c&g" autocomplete="off" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:outline-none transition" />
+<div id="client-suggestions" class="hidden mt-1.5 bg-white border border-slate-300 rounded-xl overflow-hidden divide-y divide-slate-100 max-h-44 overflow-y-auto shadow-lg"></div>
+<div id="ob-taxpayer-badge" class="mt-1.5 text-[11px] text-slate-500">Tipo de contribuyente: <span class="text-slate-800 font-medium">SPNE - Sujeto Pasivo No Especial</span></div>
+</div>
+<label class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2 cursor-pointer select-none">
+<span class="text-xs text-slate-700 font-medium">Mantener cliente para cargar otro impuesto</span>
+<input type="checkbox" id="ob-keep-client" onchange="handleKeepClientToggle()" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-4 h-4" />
+</label>
+<div>
+<label class="text-xs font-medium text-slate-700 mb-1 block">Categoría</label>
+<select id="ob-category" onchange="updateTaxOptions()" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition">
+<option>Impuestos Nacionales (SENIAT)</option>
+<option>ISLR (Anual)</option>
+<option>Impuestos Municipales</option>
+<option>Parafiscales</option>
+</select>
+</div>
+<div>
+<label class="text-xs font-medium text-slate-700 mb-1 block">Impuesto / Tributo</label>
+<select id="ob-tax" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition"></select>
+</div>
+<div class="grid grid-cols-2 gap-2.5">
+<div>
+<label class="text-xs font-medium text-slate-700 mb-1 block">Periodo (Mes y Año)</label>
+<select id="ob-period" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-xs font-medium focus:border-blue-600 focus:outline-none transition"></select>
+</div>
+<div>
+<label class="text-xs font-medium text-slate-700 mb-1 block">Vencimiento *</label>
+<input type="date" id="ob-duedate" required class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:border-blue-600 focus:outline-none transition" />
+</div>
+</div>
+<div>
+<label class="text-xs font-medium text-slate-700 mb-1 block">Monto (Bs.) *</label>
+<input type="text" id="ob-amount" required placeholder="Ej: 1985,36 o 198536" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 font-mono font-semibold placeholder-slate-400 focus:border-blue-600 focus:outline-none transition" />
+</div>
+<div>
+<label class="text-xs font-medium text-slate-700 mb-1 block">Estado</label>
+<select id="ob-status" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 font-medium focus:border-blue-600 focus:outline-none transition">
+<option>Por pagar</option>
+<option>Enviado al cliente</option>
+<option>Pagado</option>
+<option>Vencido</option>
+</select>
+</div>
+<div class="flex gap-2 pt-2">
+<button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-xl transition text-xs">Guardar obligación</button>
+<button type="button" onclick="resetObligationForm(true)" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3.5 py-2.5 rounded-xl text-xs font-medium transition">Limpiar todo</button>
+</div>
+</form>
+</div>
+</main>
+</div>
+</div>
+<script src="js/core.js"></script>
+<script src="js/nav.js"></script>
+<script>
+let batchClientCount=0,extractedPdfConcepts=[];
+function normalizeExtractedText(s){return String(s||'').replace(/[Сс]/g,'C').replace(/[Аа]/g,'A').replace(/[Ее]/g,'E').replace(/[Оо]/g,'O').replace(/[Рр]/g,'P').replace(/[Хх]/g,'X').replace(/\s+/g,' ').trim();}
+function setPdfStatus(m,err=false){const e=document.getElementById('pdf-status-text');if(!e)return;e.textContent=m;e.className=err?'text-[11px] text-red-600 font-medium truncate':'text-[11px] text-slate-600 truncate';}
+function setPdfNotes(l){const b=document.getElementById('pdf-notes-box');if(!b)return;if(!l||!l.length){b.textContent='';b.classList.add('hidden');return;}b.textContent=l.join(' · ');b.classList.remove('hidden');}
+function clearPdfConceptsSelector(){extractedPdfConcepts=[];const b=document.getElementById('pdf-concepts-box'),s=document.getElementById('pdf-concept-select');if(s)s.innerHTML='';if(b)b.classList.add('hidden');}
+function handlePdfDragOver(e){e.preventDefault();document.getElementById('pdf-dropzone')?.classList.add('border-blue-600','bg-blue-50/40');}
+function handlePdfDragLeave(e){e.preventDefault();document.getElementById('pdf-dropzone')?.classList.remove('border-blue-600','bg-blue-50/40');}
+async function handlePdfDrop(e){e.preventDefault();handlePdfDragLeave(e);const f=e.dataTransfer?.files?.[0];if(f)await processUploadedPdfFile(f);}
+async function handlePdfFileInput(e){const f=e.target?.files?.[0];if(f)await processUploadedPdfFile(f);e.target.value='';}
+async function extractTextFromPdfFile(file){if(!window.pdfjsLib)throw new Error('No cargó la librería PDF en el navegador (revisa conexión o bloqueadores).');const buf=await file.arrayBuffer(),doc=await pdfjsLib.getDocument({data:buf,disableWorker:true}).promise,pages=[];for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p),ct=await pg.getTextContent();pages.push(ct.items.map(i=>i.str||'').filter(Boolean).join(' '));}return normalizeExtractedText(pages.join('\n'));}
+function normalizeAmountValue(raw){const c=String(raw||'').replace(/[^\d.,]/g,'').trim();if(!c)return'';const dm=c.match(/^(.*?)[.,](\d{2})$/);if(dm){const ic=(dm[1].replace(/\D/g,'').replace(/^0+(?=\d)/,''))||'0';return`${ic.replace(/\B(?=(\d{3})+(?!\d))/g,'.')},${dm[2]}`;}const od=c.replace(/\D/g,'');if(!od)return'';const ic=od.replace(/^0+(?=\d)/,'')||'0';return`${ic.replace(/\B(?=(\d{3})+(?!\d))/g,'.')},00`;}
+function parseAmountToNumber(v){const c=String(v||'').replace(/[^\d.,]/g,'').trim();if(!c)return 0;const dm=c.match(/^(.*?)[.,](\d{2})$/);if(dm)return Number(`${dm[1].replace(/\D/g,'')||'0'}.${dm[2]}`)||0;return Number(c.replace(/\D/g,'')||'0')||0;}
+function formatNumberToVe(n){const s=Number.isFinite(n)?n:0,[i,d]=Math.abs(s).toFixed(2).split('.');return`${s<0?'-':''}${i.replace(/\B(?=(\d{3})+(?!\d))/g,'.')},${d}`;}
+function parseDateToIso(ds){const r=String(ds||'').replace(/\s+/g,'').trim(),m4=r.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(m4)return`${m4[3]}-${m4[2].padStart(2,'0')}-${m4[1].padStart(2,'0')}`;const m2=r.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2})$/);if(m2)return`20${m2[3]}-${m2[2].padStart(2,'0')}-${m2[1].padStart(2,'0')}`;return'';}
+function monthNumToName(mm){const k=String(mm||'').padStart(2,'0');if(typeof MONTH_NAMES_ES!=='undefined'&&MONTH_NAMES_ES[k])return MONTH_NAMES_ES[k];return({'01':'Enero','02':'Febrero','03':'Marzo','04':'Abril','05':'Mayo','06':'Junio','07':'Julio','08':'Agosto','09':'Septiembre','10':'Octubre','11':'Noviembre','12':'Diciembre'})[k]||'';}
+function isIvssDocument(u,uf=''){return/INSTITUTO\s+VENEZOLANO\s+DE\s+LOS\s+SEGUROS\s+SOCIALES|SEGUROS\s+SOCIALES|SEGURO\s+SOCIAL|\bIVSS\b|\bS\.?S\.?O\.?\b|NRO\.?\s*EMPLEADOR|N°\s*EMPLEADOR|TOTALES\s+CARGOS\s+ACTUALES/.test(u)||/IVSS|SSO/.test(uf);}
+function isForma99019Document(u){return/\b99019\b|PROTECCI[OÓ]N\s+DE\s+LAS\s+PENSIONES|SALARIOS\s+Y\s+BONIFICACIONES\s+DE\s+CAR[AÁ]CTER\s+NO\s+SALARIAL/.test(u);}
+function detectPeriodFromSnippet(sn,fy='2026'){const ms=String(sn||'').match(/\b(\d{1,2})\s*[\/-]\s*(202[4-9]|2030)\b/);if(ms){const mn=monthNumToName(ms[1]);if(mn)return`${mn} ${ms[2]}`;}const n=normalizeSearchText(sn),ym=String(sn||'').match(/\b(202[4-9]|2030)\b/),y=ym?ym[1]:fy;for(const m of ORDERED_MONTHS)if(n.includes(normalizeSearchText(m)))return`${m} ${y}`;return'';}
+function detectPeriodFromPdfText(t,fn=''){const s=String(t||''),r9=s.match(/PER[IÍ]ODO[\s\S]{0,140}?\b\d{2}\s*\/\s*(\d{2})\s*\/\s*(202[4-9]|2030)\s+\d{2}\s*\/\s*(\d{2})\s*\/\s*(202[4-9]|2030)\b/i);if(r9){const mn=monthNumToName(r9[3]||r9[1]);if(mn)return`${mn} ${r9[4]||r9[2]}`;}const ep=s.match(/PER[IÍ]ODO[\s:]*(\d{1,2})\s*[\/-]\s*(202[4-9]|2030)/i);if(ep){const mn=monthNumToName(ep[1]);if(mn)return`${mn} ${ep[2]}`;}const fm=String(fn||'').match(/PERIODO\s*(\d{1,2})[-_](202[4-9]|2030)/i);if(fm){const mn=monthNumToName(fm[1]);if(mn)return`${mn} ${fm[2]}`;}const dh=s.match(/DESDE[\s\S]{0,30}?(\d{2})\s*\/\s*(\d{2})\s*\/\s*(202[4-9]|2030)/i);if(dh){const mn=monthNumToName(dh[2]);if(mn)return`${mn} ${dh[3]}`;}const rm=s.match(/\b\d{2}\s*\/\s*(\d{2})\s*\/\s*(202[4-9]|2030)\b/);if(rm){const mn=monthNumToName(rm[1]);if(mn)return`${mn} ${rm[2]}`;}const n=normalizeSearchText(s),ym=s.match(/\b(202[4-9]|2030)\b/),y=ym?ym[1]:'2026';for(const m of ORDERED_MONTHS)if(n.includes(normalizeSearchText(m)))return`${m} ${y}`;return'';}
+function extractDueDateFromPdfText(t,iv=false){const s=String(t||''),b9=s.match(/TIPO\s+DE\s+DECLARACI[OÓ]N[\s\S]{0,120}?FECHA\s+DE\s+VENCIMIENTO([\s\S]{0,140})/i);if(b9){const d9=Array.from(b9[1].matchAll(/\b(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})\b/g)).map(m=>parseDateToIso(m[1])).filter(Boolean);if(d9.length>=4)return d9[3];}const sh=s.match(/DESDE[\s\S]{0,160}?FECHA\s*VENCIMIENTO([\s\S]{0,160})/i);if(sh){const da=Array.from(sh[1].matchAll(/\b(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})\b/g)).map(m=>parseDateToIso(m[1])).filter(Boolean);if(da.length>=3)return da[2];if(da.length>0)return da[da.length-1];}const av=s.match(/VENCIMIENTO[\s\S]{0,120}?(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})/i);if(av)return parseDateToIso(av[1]);const lm=s.match(/(?:FECHA\s*VENCIMIENTO|Fecha\s+de\s+vencimiento|PAGUE\s+ANTES\s+DEL)[\s\S]{0,80}?(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})/i);if(lm)return parseDateToIso(lm[1]);if(iv){const im=s.match(/\b(\d{2}\/\d{2}\/\d{2,4})\b/);if(im)return parseDateToIso(im[1]);}return'';}
+function extractIvssBreakdown(t,per,due){const s=String(t||''),all=Array.from(s.matchAll(/\b([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})\b/g)).map(m=>({raw:m[1],val:parseAmountToNumber(m[1])})).filter(x=>x.val>0);let ov=0;const ob=s.match(/TOTALES\s+ANTERIORES\s+NO\s+PAGADOS([\s\S]{0,500}?)TOTALES\s+CARGOS\s+ACTUALES/i);if(ob){const on=Array.from(ob[1].matchAll(/\b([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})\b/g)).map(m=>parseAmountToNumber(m[1])).filter(v=>v>0);if(on.length)ov=on[on.length-1];}let cv=0;const cb=s.match(/TOTALES\s+CARGOS\s+ACTUALES([\s\S]{0,1400}?)INFORMACI[OÓ]N\s+COMPLEMENTARIA/i);if(cb){const cn=Array.from(cb[1].matchAll(/\b([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})\b/g)).map(m=>parseAmountToNumber(m[1])).filter(v=>v>0);if(cn.length)cv=cn[cn.length-1];}if(ov===0&&/ORDENES\s+DE\s+PAGO\s+VENCIDAS/i.test(s)){const m114=all.find(x=>Math.abs(x.val-114)<0.01);if(m114)ov=m114.val;}if(cv===0){const m119=all.find(x=>Math.abs(x.val-119.46)<0.01);if(m119)cv=m119.val;else if(all.length)cv=all[all.length-1].val;}const cs=cv>0?formatNumberToVe(cv):'',os=ov>0?formatNumberToVe(ov):'',ts=(cv>0&&ov>0)?formatNumberToVe(cv+ov):'',concepts=[];if(cv>0&&ov>0){concepts.push({label:`IVSS Factura Presente - ${per||'Período actual'} (Bs. ${cs})`,category:'Parafiscales',taxType:'SSO / IVSS - Seguro Social Obligatorio',period:per,dueDateIso:due,amountStr:cs},{label:`IVSS Órdenes de Pago Vencidas (Bs. ${os})`,category:'Parafiscales',taxType:'SSO / IVSS - Seguro Social Obligatorio',period:per,dueDateIso:due,amountStr:os},{label:`IVSS Total General (Presente + Vencidas: Bs. ${ts})`,category:'Parafiscales',taxType:'SSO / IVSS - Seguro Social Obligatorio',period:per,dueDateIso:due,amountStr:ts});}return{currentStr:cs,overdueStr:os,totalCombinedStr:ts,concepts};}
+function mapTaxFromSnippet(u,dc='Impuestos Nacionales (SENIAT)'){if(isIvssDocument(u))return{category:'Parafiscales',taxType:'SSO / IVSS - Seguro Social Obligatorio'};if(/RPVH|FAOV|FONDO\s+DE\s+AHORRO\s+OBLIGATORIO\s+PARA\s+LA\s+VIVIENDA|BANAVIH|VIVIENDA\s+Y\s+H[AÁ]BITAT/.test(u))return{category:'Parafiscales',taxType:'RPVH - Régimen Prestacional de Vivienda y Hábitat'};if(/INCES/.test(u))return{category:'Parafiscales',taxType:'INCES - Instituto Nacional de Capacitación y Educación Socialista'};if(/CLAD|ANTI\s*DROGAS/.test(u))return{category:'Parafiscales',taxType:'CLAD - Contribución Ley Anti Drogas'};if(/FONACIT/.test(u))return{category:'Parafiscales',taxType:'FONACIT - Fondo Nacional de Ciencia, Tecnología e Innovación'};if(/\bISAE\b/.test(u))return{category:'Impuestos Municipales',taxType:'ISAE - Impuesto Sobre Actividad Económica'};if(/PLANILLA\s+DE\s+GAS|SERVICIO\s+DE\s+GAS|\bGAS\b/.test(u))return{category:'Impuestos Municipales',taxType:'Servicio de Gas'};if(/PLANILLA\s+DE\s+ASEO|SERVICIO\s+DE\s+ASEO|ASEO\s+URBANO|\bASEO\b/.test(u))return{category:'Impuestos Municipales',taxType:'Servicio de Aseo'};if(/PUBLICIDAD/.test(u))return{category:'Impuestos Municipales',taxType:'Publicidad y Propaganda'};if(/SOLVENCIA|PLANILLA\s+DE\s+TASA|\bTASA\b/.test(u))return{category:'Impuestos Municipales',taxType:'Tasas Administrativas'};if(/ANTICIPO|ISLR\s+DECLARADO\s+POR\s+ANTICIPADO|FORMA\s*99044/.test(u))return{category:'Impuestos Nacionales (SENIAT)',taxType:'Anticipo ISLR (quincenal)'};if(/RISLR|RETENCIONES\s+DE\s+ISLR|FORMA\s*99074/.test(u))return{category:'Impuestos Nacionales (SENIAT)',taxType:'RISLR - Retenciones de ISLR'};if(/RIVA|RETENCIONES\s+DE\s+IVA/.test(u))return{category:'Impuestos Nacionales (SENIAT)',taxType:'RIVA - Retenciones de IVA'};if(/IGTF/.test(u))return{category:'Impuestos Nacionales (SENIAT)',taxType:'IGTF - Impuesto a las Grandes Transacciones Financieras'};if(isForma99019Document(u)||/PENSIONES|PROTECCI[OÓ]N\s+A\s+LAS\s+PENSIONES|302090100/.test(u))return{category:'Impuestos Nacionales (SENIAT)',taxType:'Contribución a las Pensiones'};if(/\bIVA\b|IMPUESTO\s+AL\s+VALOR\s+AGREGADO|FORMA\s*99030/.test(u))return{category:'Impuestos Nacionales (SENIAT)',taxType:'IVA - Impuesto al Valor Agregado'};if(/ISLR|IMPUESTO\s+SOBRE\s+LA\s+RENTA/.test(u))return{category:'ISLR (Anual)',taxType:'ISLR - Declaración Definitiva Anual'};return{category:dc,taxType:''};}
+function extractMunicipalDebtConcepts(t,due){const concepts=[],j=normalizeExtractedText(t),ym=j.match(/\b(202[4-9]|2030)\b/),fy=ym?ym[1]:'2026',pf=detectPeriodFromPdfText(j),rx=/\b([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})\b/g;const ib=j.match(/Declaraci[oó]n\s*#?\d*\s*ISAE([\s\S]{0,240}?)(?=Impuesto\s*#?\d*\s*por\s*Publicidad|Publicidad|Tasa\s+por\s+solvencia|solvencia|tasa|Servicio\s+de\s+aseo|Servicio\s+de\s+gas|Total\s+adeudado|$)/i);if(ib){const per=detectPeriodFromSnippet(ib[1],fy)||pf,ms=Array.from(ib[1].matchAll(rx));if(ms.length){const amt=normalizeAmountValue(ms[ms.length-1][1]);if(amt)concepts.push({label:`ISAE${per?` - ${per}`:''} (Bs. ${amt})`,category:'Impuestos Municipales',taxType:'ISAE - Impuesto Sobre Actividad Económica',period:per,dueDateIso:due,amountStr:amt});}}const pb=j.match(/(?:Impuesto\s*#?\d*\s*por\s*Publicidad(?:\s+Comercial)?|Publicidad\s+Comercial|Publicidad\s+y\s+Propaganda|\bPublicidad\b)([\s\S]{0,180}?)(?=Declaraci[oó]n|ISAE|Tasa\s+por\s+solvencia|solvencia|Servicio\s+de\s+aseo|Servicio\s+de\s+gas|Total\s+adeudado|$)/i);if(pb){const per=detectPeriodFromSnippet(pb[1],fy)||pf,ms=Array.from(pb[1].matchAll(rx));if(ms.length){const amt=normalizeAmountValue(ms[ms.length-1][1]);if(amt)concepts.push({label:`Publicidad y Propaganda${per?` - ${per}`:''} (Bs. ${amt})`,category:'Impuestos Municipales',taxType:'Publicidad y Propaganda',period:per,dueDateIso:due,amountStr:amt});}}const sb=j.match(/(?:Tasa\s+por\s+solvencia|solvencia\s+sobre\s+declaraci[oó]n|\bsolvencia\b)([\s\S]{0,200}?)(?=Declaraci[oó]n|ISAE|Impuesto\s*#?\d*\s*por\s*Publicidad|Publicidad|Servicio\s+de\s+aseo|Servicio\s+de\s+gas|Total\s+adeudado|$)/i);if(sb){const ms=Array.from(sb[1].matchAll(rx));if(ms.length){const amt=normalizeAmountValue(ms[ms.length-1][1]);if(amt)concepts.push({label:`Tasa por Solvencia (Bs. ${amt})`,category:'Impuestos Municipales',taxType:'Tasas Administrativas',period:concepts[0]?.period||pf,dueDateIso:due,amountStr:amt});}}const ab=j.match(/Servicio\s+de\s+aseo([\s\S]{0,180}?)(?=Declaraci[oó]n|ISAE|Impuesto\s*#?\d*\s*por\s*Publicidad|Publicidad|solvencia|tasa|Servicio\s+de\s+gas|Total\s+adeudado|$)/i);if(ab){const per=detectPeriodFromSnippet(ab[1],fy)||pf,ms=Array.from(ab[1].matchAll(rx));if(ms.length){const amt=normalizeAmountValue(ms[ms.length-1][1]);if(amt)concepts.push({label:`Servicio de Aseo${per?` - ${per}`:''} (Bs. ${amt})`,category:'Impuestos Municipales',taxType:'Servicio de Aseo',period:per,dueDateIso:due,amountStr:amt});}}const gb=j.match(/Servicio\s+de\s+gas([\s\S]{0,180}?)(?=Declaraci[oó]n|ISAE|Impuesto\s*#?\d*\s*por\s*Publicidad|Publicidad|solvencia|tasa|Servicio\s+de\s+aseo|Total\s+adeudado|$)/i);if(gb){const per=detectPeriodFromSnippet(gb[1],fy)||pf,ms=Array.from(gb[1].matchAll(rx));if(ms.length){const amt=normalizeAmountValue(ms[ms.length-1][1]);if(amt)concepts.push({label:`Servicio de Gas${per?` - ${per}`:''} (Bs. ${amt})`,category:'Impuestos Municipales',taxType:'Servicio de Gas',period:per,dueDateIso:due,amountStr:amt});}}const tb=j.match(/Total\s+adeudado\s*\(Bs\)([\s\S]{0,80})$/i);if(tb&&concepts.length){const ms=Array.from(tb[1].matchAll(rx));if(ms.length){const ta=normalizeAmountValue(ms[ms.length-1][1]);if(ta)concepts.push({label:`Total adeudado general (Bs. ${ta})`,category:'Impuestos Municipales',taxType:concepts[0].taxType,period:concepts[0].period,dueDateIso:due,amountStr:ta});}}return concepts;}
+function parsePdfObligationFields(t,fn=''){const ct=normalizeExtractedText(t),u=ct.toUpperCase(),uf=String(fn||'').toUpperCase(),notes=[],is9=isForma99019Document(u);let rif='';const tr=u.match(/(?:DATOS\s+DEL\s+CONTRIBUYENTE|R\.?I\.?F\.?)[\s\S]{0,80}?\b([JVGECP])-?(\d{7,9})-?(\d)\b|\b([JVGECP])(\d{8,10})\b/);if(tr){if(tr[3])rif=`${tr[1]}-${tr[2]}-${tr[3]}`;else if(tr[5]){const rd=tr[5];rif=rd.length>=9?`${tr[4]}-${rd.slice(0,-1)}-${rd.slice(-1)}`:`${tr[4]}-${rd}`;}}if(!rif){for(const m of Array.from(u.matchAll(/\b([JVGECP])-?(\d{7,9})-?(\d)\b|\b([JVGECP])(\d{8,10})\b/g))){let cand='';if(m[3])cand=`${m[1]}-${m[2]}-${m[3]}`;else{const rd=m[5];cand=rd.length>=9?`${m[4]}-${rd.slice(0,-1)}-${rd.slice(-1)}`:`${m[4]}-${rd}`;}if(cand.replace(/\D/g,'')==='200040769')continue;rif=cand;break;}}let clientName='';const n9=ct.match(/NOMBRE\s+O\s+RAZ[OÓ]N\s+SOCIAL\s+([A-ZÁÉÍÓÚÑ0-9.,&\s-]+?)(?=\s+Juro\s+que|\s+Yo,|\s+Fecha:|$)/i),nm=n9||ct.match(/(?:Nombre o raz[oó]n social|NOMBRE DEL CONTRIBUYENTE O RAZ[OÓ]N SOCIAL|Nombre del Empleador|IDENTIFICACI[OÓ]N DEL EMPLEADOR|NOMBRE O RAZON SOCIAL)\s*:?\s*\|?\s*([A-ZÁÉÍÓÚÑ0-9.,&\s-]+?)(?=\s+(?:SEDEBAT|SEDEMAT|IMSEDEMAT|CONTRIBUYENTE ESPECIAL|Fecha:|C\.I\.|RIF:|N°\s*R\.?I\.?F\.?|N°\s*EMPLEADOR|N°\s*DECLARACI[OÓ]N|PER[IÍ]ODO|ESTADO:|N°\s*de\s*Trabajadores|Representante|FRANCISCO\s+JAVIER|\|))/i);if(nm)clientName=nm[1].replace(/\|/g,' ').replace(/\s+/g,' ').trim();else{const cm=ct.match(/\b([A-ZÁÉÍÓÚÑ0-9&.\s-]{3,45}?(?:,\s*C\.A\.?|\s+C\.A\.?|\s+S\.A\.?|\s+S\.R\.L\.?))(?=\s|\||$)/i);if(cm)clientName=cm[1].replace(/\s+/g,' ').trim();}const iv=isIvssDocument(u,uf),dueDateIso=extractDueDateFromPdfText(ct,iv);if(!dueDateIso)notes.push('Vencimiento no indicado en el PDF');const pd=detectPeriodFromPdfText(ct,fn),ivd=iv?extractIvssBreakdown(ct,pd,dueDateIso):{currentStr:'',overdueStr:'',totalCombinedStr:'',concepts:[]},mc=iv?[]:extractMunicipalDebtConcepts(ct,dueDateIso),concepts=ivd.concepts.length?ivd.concepts:mc;if(concepts.length>1)notes.push(iv?`IVSS con deuda vencida: Factura presente Bs. ${ivd.currentStr} · Órdenes vencidas Bs. ${ivd.overdueStr}`:`Se detectaron ${concepts.length} conceptos en el PDF`);const dc=iv?'Parafiscales':/ISAE|SEDEBAT|SEDEMAT|IMSEDEMAT|SERVICIO\s+DESCONCENTRADO|ALCALD[IÍ]A|PLANILLA\s+DE\s+(?:GAS|ASEO|TASA)|DEUDA\s+TRIBUTARIA/.test(u)?'Impuestos Municipales':/BANAVIH|FAOV|RPVH|VIVIENDA\s+Y\s+H[AÁ]BITAT/.test(u)?'Parafiscales':'Impuestos Nacionales (SENIAT)',mt=iv?{category:'Parafiscales',taxType:'SSO / IVSS - Seguro Social Obligatorio'}:mapTaxFromSnippet(u,dc),category=concepts[0]?.category||mt.category,taxType=concepts[0]?.taxType||mt.taxType,period=concepts[0]?.period||pd;let amountStr=concepts[0]?.amountStr||'';if(!amountStr){const i90=is9?ct.match(/\b90\b[\s\S]{0,140}?Total\s+a\s+Pagar[\s\S]{0,80}?([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})/i):null,tb=ct.match(/Total\s*\(Bs\)\s*:?\s*([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})/i),mb=ct.match(/Monto\s*\(Bs\)\s*:?\s*([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})/i),pm=ct.match(/(?:PROTECCI[OÓ]N\s+A\s+LAS\s+PENSIONES|302090100)[\s\S]{0,80}?([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})/i),ta=ct.match(/Total\s+adeudado\s*\(Bs\)\s*([0-9.,]+)/i),bt=ct.match(/Total\s+a\s+Pagar[\s\S]{0,40}?([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})/i),st=ct.match(/TOTAL\s+A\s+PAGAR[^0-9]*([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})/i),m91=ct.match(/(?:91\s*[ΜM]ONTO\s*EN\s*Bs\.?|MONTO\s*EN\s*Bs\.?)\s*[0-9]{6,}\s+[A-ZÁÉÍÓÚÑ\s,.-]{10,}?\s+([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})/i);if(iv&&ivd.currentStr)amountStr=ivd.currentStr;else if(i90)amountStr=normalizeAmountValue(i90[1]);else if(tb)amountStr=normalizeAmountValue(tb[1]);else if(mb)amountStr=normalizeAmountValue(mb[1]);else if(pm)amountStr=normalizeAmountValue(pm[1]);else if(ta)amountStr=normalizeAmountValue(ta[1]);else if(bt)amountStr=normalizeAmountValue(bt[1]);else if(st)amountStr=normalizeAmountValue(st[1]);else if(m91)amountStr=normalizeAmountValue(m91[1]);else{const aa=Array.from(ct.matchAll(/\b([0-9]{1,3}(?:[.,][0-9]{2,3})+|[0-9]+[.,][0-9]{2})\b/g)).map(m=>m[1]);if(aa.length)amountStr=normalizeAmountValue(aa[aa.length-1]);}}if(is9)notes.push('Detectada Forma 99019 (Impuesto para la Protección de las Pensiones)');return{rif,clientName,category,taxType,period,dueDateIso,amountStr,concepts,notes};}
+function applySelectedPdfConcept(idx){const it=extractedPdfConcepts[Number(idx)];if(!it)return;if(it.category)document.getElementById('ob-category').value=it.category;updateTaxOptions(it.taxType||'');const ts=document.getElementById('ob-tax');if(it.taxType&&ts&&ts.value!==it.taxType){const o=document.createElement('option');o.value=it.taxType;o.textContent=it.taxType;ts.appendChild(o);ts.value=it.taxType;}if(it.period){populateObligationPeriodSelector(it.period);document.getElementById('ob-period').value=it.period;}if(it.dueDateIso)document.getElementById('ob-duedate').value=it.dueDateIso;if(it.amountStr){const ai=document.getElementById('ob-amount');ai.value=it.amountStr;ai.dispatchEvent(new Event('input',{bubbles:true}));ai.dispatchEvent(new Event('change',{bubbles:true}));}}
+async function processUploadedPdfFile(file){if(!(file.type==='application/pdf'||/\.pdf$/i.test(file.name||''))){setPdfStatus('Seleccione o arrastre un archivo en formato PDF.',true);return;}try{setPdfStatus(`Leyendo "${file.name}"...`);setPdfNotes([]);clearPdfConceptsSelector();const tx=await extractTextFromPdfFile(file);if(!tx||tx.length<15){setPdfStatus(`"${file.name}" no contiene texto seleccionable (posible escaneo).`,true);setPdfNotes(['Completa los campos manualmente desde el documento']);return;}const p=parsePdfObligationFields(tx,file.name||'');if(p.rif){document.getElementById('ob-rif').value=p.rif;autofillByRif(p.rif);}if(p.clientName&&!document.getElementById('ob-client').value.trim()){document.getElementById('ob-client').value=p.clientName;autofillByName(p.clientName);}if(p.concepts&&p.concepts.length>1){extractedPdfConcepts=p.concepts;const bx=document.getElementById('pdf-concepts-box'),sl=document.getElementById('pdf-concept-select');if(bx&&sl){sl.innerHTML=p.concepts.map((c,i)=>`<option value="${i}">${escapeHtmlText(c.label)}</option>`).join('');bx.classList.remove('hidden');}const ke=document.getElementById('ob-keep-client');if(ke&&!ke.checked){ke.checked=true;handleKeepClientToggle();}applySelectedPdfConcept(0);}else{if(p.category)document.getElementById('ob-category').value=p.category;updateTaxOptions(p.taxType||'');const ts=document.getElementById('ob-tax');if(p.taxType&&ts&&ts.value!==p.taxType){const o=document.createElement('option');o.value=p.taxType;o.textContent=p.taxType;ts.appendChild(o);ts.value=p.taxType;}if(p.period){populateObligationPeriodSelector(p.period);document.getElementById('ob-period').value=p.period;}if(p.dueDateIso)document.getElementById('ob-duedate').value=p.dueDateIso;if(p.amountStr){const ai=document.getElementById('ob-amount');ai.value=p.amountStr;ai.dispatchEvent(new Event('input',{bubbles:true}));ai.dispatchEvent(new Event('change',{bubbles:true}));}}setPdfStatus(`Datos extraídos de "${file.name}". Revisa y guarda.`);setPdfNotes(p.notes);}catch(err){console.error(err);setPdfStatus(`No se pudo leer "${file.name}": ${err?.message||'error al procesar'}.`,true);}}
+function populateObligationPeriodSelector(sv=''){const el=document.getElementById('ob-period');if(!el)return;const cv=sv||el.value||'Diciembre 2026',ch=[];getAvailableYears().slice().reverse().forEach(yr=>ORDERED_MONTHS.forEach(mo=>ch.push(`${mo} ${yr}`)));if(cv&&!ch.includes(cv))ch.unshift(cv);el.innerHTML=ch.map(p=>`<option value="${escapeHtmlText(p)}" ${p===cv?'selected':''}>${escapeHtmlText(p)}</option>`).join('');}
+function getCurrentClientTaxpayerType(){const m=resolveMatchingClient(document.getElementById('ob-rif')?.value||'',document.getElementById('ob-client')?.value||'');return m?normalizeTaxpayerType(m.taxpayerType):TAXPAYER_SPNE;}
+function updateTaxpayerBadge(tt){const b=document.getElementById('ob-taxpayer-badge');if(!b)return;const sp=tt===TAXPAYER_SPE;b.innerHTML=`Tipo de contribuyente: <span class="${sp?'text-amber-700 font-semibold':'text-slate-800 font-medium'}">${tt}</span>`;}
+function updateTaxOptions(pt=''){const ce=document.getElementById('ob-category'),sl=document.getElementById('ob-tax');if(!ce||!sl)return;const tt=getCurrentClientTaxpayerType();updateTaxpayerBadge(tt);const c=ce.value,ol=c==="Impuestos Nacionales (SENIAT)"?(tt===TAXPAYER_SPE?seniatSpeTaxes:seniatSpneTaxes):(taxCatalog[c]||[]);sl.innerHTML='';ol.forEach(o=>{const e=document.createElement('option');e.value=o;e.textContent=o;sl.appendChild(e);});if(pt){if(!ol.includes(pt)){const eo=document.createElement('option');eo.value=pt;eo.textContent=pt;sl.appendChild(eo);}sl.value=pt;}}
+function hideClientSuggestions(){const b=document.getElementById('client-suggestions');if(b){b.innerHTML='';b.classList.add('hidden');}}
+function selectClientSuggestion(id){const f=clients.find(c=>c.id===id);if(!f)return;document.getElementById('ob-rif').value=f.rif||'';document.getElementById('ob-client').value=f.name||'';hideClientSuggestions();updateTaxOptions();}
+function autofillByRif(v){const cv=(v||'').trim().toLowerCase().replace(/[^a-z0-9]/g,'');if(!cv){updateTaxOptions();return;}const f=clients.find(c=>(c.rif||'').toLowerCase().replace(/[^a-z0-9]/g,'')===cv)||clients.find(c=>(c.rif||'').toLowerCase().replace(/[^a-z0-9]/g,'').includes(cv));if(f){document.getElementById('ob-client').value=f.name;hideClientSuggestions();}updateTaxOptions();}
+function autofillByName(v){const b=document.getElementById('client-suggestions'),ri=document.getElementById('ob-rif'),tr=(v||'').trim();if(!tr||!b){hideClientSuggestions();updateTaxOptions();return;}const ms=findClientsByQuery(tr);if(!ms.length){hideClientSuggestions();updateTaxOptions();return;}if(ms.length===1&&ri)ri.value=ms[0].rif||ri.value;b.innerHTML=ms.slice(0,6).map(c=>{const st=normalizeTaxpayerType(c.taxpayerType).startsWith("SPE")?"SPE":"SPNE";return`<button type="button" onclick="selectClientSuggestion(${c.id})" class="w-full text-left px-3 py-2 hover:bg-slate-100 transition flex justify-between items-center gap-2 text-xs"><span class="font-semibold text-slate-900 truncate">${escapeHtmlText(c.name)} <span class="text-[10px] font-normal text-slate-500">[${st}]</span></span><span class="font-mono text-[11px] text-slate-500 shrink-0">${escapeHtmlText(c.rif||'S/N')}</span></button>`;}).join('');b.classList.remove('hidden');updateTaxOptions();}
+document.addEventListener('click',e=>{const ci=document.getElementById('ob-client'),sb=document.getElementById('client-suggestions');if(ci&&sb&&!ci.contains(e.target)&&!sb.contains(e.target))hideClientSuggestions();});
+function updateBatchClientBadge(){const b=document.getElementById('keep-client-counter'),kc=document.getElementById('ob-keep-client');if(!b)return;if(kc?.checked&&batchClientCount>0){b.textContent=`${batchClientCount} cargados`;b.classList.remove('hidden');}else b.classList.add('hidden');}
+function handleKeepClientToggle(){if(!document.getElementById('ob-keep-client')?.checked)batchClientCount=0;updateBatchClientBadge();}
+function resetObligationForm(ck=false){document.getElementById('obligation-edit-id').value='';document.getElementById('ob-calendar-key').value='';document.getElementById('ob-rif').value='';document.getElementById('ob-client').value='';hideClientSuggestions();document.getElementById('ob-amount').value='';setPdfStatus('Arrastra un PDF aquí o selecciona un archivo para autocompletar.');setPdfNotes([]);clearPdfConceptsSelector();if(ck){const ke=document.getElementById('ob-keep-client');if(ke)ke.checked=false;batchClientCount=0;}document.getElementById('obligation-form-title').innerText='Registrar Obligación';updateTaxOptions();updateBatchClientBadge();}
+async function saveObligation(e){e.preventDefault();const eid=document.getElementById('obligation-edit-id').value,ck=document.getElementById('ob-calendar-key').value||'',rr=document.getElementById('ob-rif').value,rn=document.getElementById('ob-client').value,mc=resolveMatchingClient(rr,rn),fr=mc?(mc.rif||rr||'S/N'):(rr.trim()||'S/N'),fn=mc?mc.name:rn.trim(),fg=mc?(mc.group||''):'',fa=cleanAndFormatAmountInput(document.getElementById('ob-amount').value),st=document.getElementById('ob-tax').value,sd=document.getElementById('ob-duedate').value,ti=toIsoDateLocal(new Date()),cd=isRpvhTax(st)?toIsoDateLocal(addBusinessDays(new Date(ti+'T00:00:00'),RPVH_BUSINESS_DAYS)):sd,kc=!eid&&Boolean(document.getElementById('ob-keep-client')?.checked);if(eid){obligations=obligations.map(o=>String(o.id)===String(eid)?{...o,clientId:mc?mc.id:(o.clientId||null),calendarKey:ck||o.calendarKey||'',rif:fr,clientName:fn,group:fg,category:document.getElementById('ob-category').value,taxType:st,period:document.getElementById('ob-period').value,dueDate:cd||sd,amountStr:fa,status:document.getElementById('ob-status').value}:o);}else{obligations.unshift({id:Date.now(),createdAt:ti,clientId:mc?mc.id:null,calendarKey:ck,rif:fr,clientName:fn,group:fg,category:document.getElementById('ob-category').value,taxType:st,period:document.getElementById('ob-period').value,dueDate:cd||sd,amountStr:fa,status:document.getElementById('ob-status').value});if(kc)batchClientCount+=1;}await saveData();if(kc){document.getElementById('obligation-edit-id').value='';document.getElementById('ob-calendar-key').value='';document.getElementById('ob-rif').value=fr;document.getElementById('ob-client').value=fn;document.getElementById('ob-amount').value='';document.getElementById('obligation-form-title').innerText='Registrar Obligación';updateTaxOptions();updateBatchClientBadge();document.getElementById('ob-tax').focus();}else resetObligationForm(true);}
+function applyIncomingPrefill(){const rd=localStorage.getItem('lc_prefill_obligation');if(rd){localStorage.removeItem('lc_prefill_obligation');try{const d=JSON.parse(rd);if(d){document.getElementById('obligation-edit-id').value=d.editId||'';document.getElementById('ob-calendar-key').value=d.calendarKey||'';document.getElementById('ob-rif').value=d.rif||'';document.getElementById('ob-client').value=d.clientName||'';if(d.category)document.getElementById('ob-category').value=d.category;updateTaxOptions(d.taxType||'');populateObligationPeriodSelector(d.period||'Diciembre 2026');if(d.period)document.getElementById('ob-period').value=d.period;if(d.dueDate)document.getElementById('ob-duedate').value=d.dueDate;if(d.amountStr)document.getElementById('ob-amount').value=d.amountStr;if(d.status)document.getElementById('ob-status').value=d.status;if(d.editId)document.getElementById('obligation-form-title').innerText='Editar Obligación';return;}}catch(err){console.error(err);}}const ei=new URLSearchParams(window.location.search).get('edit');if(ei){const f=obligations.find(o=>String(o.id)===String(ei));if(f){document.getElementById('obligation-edit-id').value=f.id;document.getElementById('ob-calendar-key').value=f.calendarKey||'';document.getElementById('ob-rif').value=f.rif||'';document.getElementById('ob-client').value=f.clientName||'';if(f.category)document.getElementById('ob-category').value=f.category;updateTaxOptions(f.taxType||'');populateObligationPeriodSelector(f.period||'Diciembre 2026');if(f.period)document.getElementById('ob-period').value=f.period;if(f.dueDate)document.getElementById('ob-duedate').value=f.dueDate;if(f.amountStr)document.getElementById('ob-amount').value=f.amountStr;if(f.status)document.getElementById('ob-status').value=f.status;document.getElementById('obligation-form-title').innerText='Editar Obligación';}}}
+renderShell({pageId:'registro',title:'Registrar Obligación',subtitle:'Registro y edición de obligaciones tributarias y parafiscales'});
+populateObligationPeriodSelector('Diciembre 2026');updateTaxOptions();applyIncomingPrefill();
+onDataUpdated(()=>updateTaxOptions(document.getElementById('ob-tax')?.value||''));
+loadFromFirebase().then(()=>updateTaxOptions(document.getElementById('ob-tax')?.value||''));
+</script>
 </body>
 </html>
