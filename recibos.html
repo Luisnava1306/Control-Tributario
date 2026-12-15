@@ -33,6 +33,7 @@
 .rel-subrow td{background:#f8fafc;font-size:10.5px;color:#0f172a;padding:3.5px 8px;line-height:1.2;border-bottom:1.5px solid #94a3b8;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .rel-subrow-company td{background:#eef2f6;font-weight:700;color:#0f172a;border-top:1.5px solid #64748b;padding:4.5px 8px;line-height:1.25;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .rel-bottom-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:12px;align-items:start}
+.rel-bottom-grid.single-col{grid-template-columns:1fr}
 .rel-comp-summary{width:100%;border:1px solid #102a43;border-collapse:collapse;font-size:10px}
 .rel-comp-summary th{background:#102a43;color:#fff;font-weight:700;font-size:9.5px;padding:5px 6px;border:1px solid #102a43;white-space:nowrap;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .rel-comp-summary td{border:1px solid #cbd5e1;padding:4.5px 6px;font-family:"JetBrains Mono",monospace;font-size:9.5px;white-space:nowrap}
@@ -62,9 +63,16 @@ html,body{background:#fff!important;padding:0!important;margin:0!important}
 <header id="top-header" class="bg-slate-50/80 border-b border-slate-200 px-6 py-3.5 flex flex-wrap justify-between items-center gap-3"></header>
 <main class="app-main p-6 flex-1 min-w-0 bg-slate-100/70 space-y-5">
 <section class="no-print bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
 <div>
-<label for="rel-target" class="block font-semibold text-slate-700 mb-1">Grupo Empresarial</label>
+<label for="rel-mode" class="block font-semibold text-slate-700 mb-1">Tipo de emisión</label>
+<select id="rel-mode" onchange="handleRelationModeChange()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 font-medium focus:border-blue-600 focus:outline-none">
+<option value="group" selected>Por Grupo Empresarial</option>
+<option value="client">Por Cliente / Empresa</option>
+</select>
+</div>
+<div>
+<label for="rel-target" class="block font-semibold text-slate-700 mb-1">Grupo / Empresa</label>
 <select id="rel-target" onchange="renderRelationPreview()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 font-medium focus:border-blue-600 focus:outline-none"></select>
 </div>
 <div>
@@ -130,15 +138,15 @@ function getClientRifDisplay(ob){if(ob.rif&&String(ob.rif).trim()&&String(ob.rif
 function isObligationPaid(ob){if(ob?.paid===true||ob?.pagada===true)return true;const s=String(ob?.status||'').trim().toLowerCase();return s==='pagado'||s==='pagada';}
 function getSelectedCategories(){return Array.from(document.querySelectorAll('.rel-cat-chk:checked')).map(el=>el.value);}
 function toggleAllCategories(checked){document.querySelectorAll('.rel-cat-chk').forEach(el=>{el.checked=checked;});renderRelationPreview();}
-function buildRelationData({targetValue,periodValue,selectedCategories,statusValue='PENDING',controlCode}){
+function buildRelationData({mode='group',targetValue,periodValue,selectedCategories,statusValue='PENDING',controlCode}){
 const activeCats=new Set(Array.isArray(selectedCategories)?selectedCategories:[]);
 const filtered=(Array.isArray(obligations)?obligations:[]).filter(ob=>{
 if(isObligationPaid(ob))return false;
-const p=String(ob.period||'').trim(),st=String(ob.status||'Por pagar').trim(),g=getClientGroupName(ob),bucket=classifyRelationBucket(ob.category,ob.taxType);
+const p=String(ob.period||'').trim(),st=String(ob.status||'Por pagar').trim(),g=getClientGroupName(ob),cl=String(ob.clientName||'').trim(),bucket=classifyRelationBucket(ob.category,ob.taxType);
 if(!activeCats.has(bucket))return false;
 if(periodValue&&periodValue!=='ALL'&&p!==periodValue)return false;
 if(statusValue&&statusValue!=='PENDING'&&st.toLowerCase()!==statusValue.toLowerCase())return false;
-return g.toLowerCase()===String(targetValue||'').toLowerCase();
+return mode==='group'?g.toLowerCase()===String(targetValue||'').toLowerCase():cl.toLowerCase()===String(targetValue||'').toLowerCase();
 });
 const map=new Map();
 filtered.forEach(ob=>{
@@ -150,32 +158,37 @@ e[bucket]+=amount;e.total+=amount;
 });
 const companies=Array.from(map.values());
 const totals=companies.reduce((a,c)=>{a.seniat+=c.seniat;a.municipal+=c.municipal;a.parafiscales+=c.parafiscales;a.general+=c.total;if(c.total>0)a.companiesWithAmount+=1;return a;},{seniat:0,municipal:0,parafiscales:0,general:0,companiesWithAmount:0});
-return{mode:'group',controlCode:controlCode||'REL-2026-0001',periodLabel:periodValue&&periodValue!=='ALL'?periodValue:'Todos los períodos',headerTitleLabel:'Grupo:',headerTitleValue:targetValue||'Sin seleccionar',companiesWithAmountText:`${totals.companiesWithAmount}`,companies,totals};
+return{mode,controlCode:controlCode||'REL-2026-0001',periodLabel:periodValue&&periodValue!=='ALL'?periodValue:'Todos los períodos',headerTitleLabel:mode==='group'?'Grupo:':'Empresa:',headerTitleValue:targetValue||'Sin seleccionar',companiesWithAmountText:`${totals.companiesWithAmount}`,companies,totals};
 }
 function renderObligationsRelationHtml(data){
+const isGrp=data.mode==='group';
 const bucketDefs=[{key:'seniat',label:'SENIAT',subLabel:'Subtotal SENIAT Bs.'},{key:'municipal',label:'IMPUESTOS MUNICIPALES',subLabel:'Subtotal Impuesto Municipal Bs.'},{key:'parafiscales',label:'PARAFISCALES',subLabel:'Subtotal Parafiscales Bs.'}];
 const blocks=data.companies.length>0?data.companies.map(comp=>{
 const head=comp.rif?`${escapeHtmlText(comp.companyName)} (${escapeHtmlText(comp.rif)})`:escapeHtmlText(comp.companyName);
-const lbl=`<div class="text-[11.5px] font-bold text-slate-900 mb-1 flex items-center gap-1.5"><span class="text-slate-800">•</span><span>Empresa: ${head}</span></div>`;
+const lbl=isGrp?`<div class="text-[11.5px] font-bold text-slate-900 mb-1 flex items-center gap-1.5"><span class="text-slate-800">•</span><span>Empresa: ${head}</span></div>`:'';
 const catSectionsHtml=bucketDefs.map(b=>{
 const bItems=comp.items.filter(i=>i.bucket===b.key);
 if(!bItems.length)return'';
 const itemRows=bItems.map(i=>`<tr><td class="text-slate-900 font-medium">${escapeHtmlText(i.obligation)}</td><td class="rel-cat-cell text-center text-slate-700">${escapeHtmlText(i.category)}</td><td class="text-center font-mono text-slate-700 whitespace-nowrap">${escapeHtmlText(i.dueDate)}</td><td class="text-center text-slate-700 whitespace-nowrap">${escapeHtmlText(i.status)}</td><td class="text-right font-mono font-semibold text-slate-900 whitespace-nowrap">${formatBsAmount(i.amount)}</td></tr>`).join('');
 return`<tr class="rel-cat-divider"><td colspan="5">${b.label}</td></tr>${itemRows}<tr class="rel-subrow"><td colspan="4" class="text-right font-semibold">${b.subLabel}</td><td class="text-right font-mono font-semibold">${formatBsAmount(comp[b.key])}</td></tr>`;
 }).join('');
-return`<div class="mb-4">${lbl}<table class="rel-table"><thead><tr><th class="text-left">OBLIGACIÓN</th><th class="text-center w-44">CATEGORÍA</th><th class="text-center w-24">VENCE</th><th class="text-center w-24">ESTATUS</th><th class="text-right w-28">MONTO BS.</th></tr></thead><tbody>${catSectionsHtml}<tr class="rel-subrow-company"><td colspan="4" class="text-left">Subtotal Empresa</td><td class="text-right font-mono">${formatBsAmount(comp.total)}</td></tr></tbody></table></div>`;
+return`<div class="mb-4">${lbl}<table class="rel-table"><thead><tr><th class="text-left">OBLIGACIÓN</th><th class="text-center w-44">CATEGORÍA</th><th class="text-center w-24">VENCE</th><th class="text-center w-24">ESTATUS</th><th class="text-right w-28">MONTO BS.</th></tr></thead><tbody>${catSectionsHtml}<tr class="rel-subrow-company"><td colspan="4" class="text-left">${isGrp?'Subtotal Empresa':'Subtotal Cliente'}</td><td class="text-right font-mono">${formatBsAmount(comp.total)}</td></tr></tbody></table></div>`;
 }).join(''):`<div class="border border-slate-200 rounded-xl p-8 text-center text-xs text-slate-500 my-4">No hay obligaciones por pagar registradas para las categorías y filtros seleccionados.</div>`;
 
 const compSummaryRows=data.companies.map(c=>`<tr><td class="comp-name-col">${escapeHtmlText(c.companyName)}</td><td class="text-right">${formatBsAmount(c.seniat)}</td><td class="text-right">${formatBsAmount(c.municipal)}</td><td class="text-right">${formatBsAmount(c.parafiscales)}</td><td class="text-right font-bold">${formatBsAmount(c.total)}</td></tr>`).join('');
-const compSummaryBox=`<div><table class="rel-comp-summary"><thead><tr><th class="text-left" colspan="5">RESUMEN CONSOLIDADO POR EMPRESA</th></tr><tr><th class="text-left">Empresa</th><th class="text-right">SENIAT</th><th class="text-right">Municipal</th><th class="text-right">Parafiscales</th><th class="text-right">Total</th></tr></thead><tbody>${compSummaryRows||`<tr><td colspan="5" class="text-center font-sans text-slate-400">Sin empresas</td></tr>`}</tbody></table></div>`;
+const compSummaryBox=isGrp?`<div><table class="rel-comp-summary"><thead><tr><th class="text-left" colspan="5">RESUMEN CONSOLIDADO POR EMPRESA</th></tr><tr><th class="text-left">Empresa</th><th class="text-right">SENIAT</th><th class="text-right">Municipal</th><th class="text-right">Parafiscales</th><th class="text-right">Total</th></tr></thead><tbody>${compSummaryRows||`<tr><td colspan="5" class="text-center font-sans text-slate-400">Sin empresas</td></tr>`}</tbody></table></div>`:'';
+const prefix=isGrp?'GRUPO':'EMPRESA';
+const countRow=isGrp?`<tr><td class="rel-summary-label">EMPRESAS INCLUIDAS</td><td class="rel-summary-val">${data.companies.length} emp.</td></tr>`:'';
 
-return`<article id="relation-sheet-capture" class="rel-sheet"><div><div class="rel-banner">${getBrandLogoMarkup()}<div class="text-right leading-tight"><div class="text-sm sm:text-base font-extrabold tracking-wide uppercase">RELACIÓN DE</div><div class="text-sm sm:text-base font-extrabold tracking-wide uppercase">OBLIGACIONES</div></div></div><div class="px-6 pt-4 pb-2"><div class="rel-meta-grid mb-3.5"><div class="rel-meta-cell"><span class="font-bold text-slate-900">Control:</span><span class="font-mono text-slate-800">${escapeHtmlText(data.controlCode)}</span></div><div class="rel-meta-cell"><span class="font-bold text-slate-900">Periodo:</span><span class="text-slate-800 font-semibold">${escapeHtmlText(data.periodLabel)}</span></div><div class="rel-meta-cell"><span class="font-bold text-slate-900">${escapeHtmlText(data.headerTitleLabel)}</span><span class="text-slate-900 font-semibold uppercase">${escapeHtmlText(data.headerTitleValue)}</span></div><div class="rel-meta-cell"><span class="font-bold text-slate-900">Empresas con monto</span><span class="font-mono font-bold text-slate-900">${escapeHtmlText(data.companiesWithAmountText)}</span></div></div>${blocks}<div class="mt-4 pt-1 rel-bottom-grid">${compSummaryBox}<div><table class="rel-summary-box"><tbody><tr><td class="rel-summary-label">TOTAL GRUPO SENIAT Bs.</td><td class="rel-summary-val">${formatBsAmount(data.totals.seniat)}</td></tr><tr><td class="rel-summary-label">TOTAL GRUPO IMPUESTO MUNICIPAL Bs.</td><td class="rel-summary-val">${formatBsAmount(data.totals.municipal)}</td></tr><tr><td class="rel-summary-label">TOTAL GRUPO PARAFISCALES Bs.</td><td class="rel-summary-val">${formatBsAmount(data.totals.parafiscales)}</td></tr><tr><td class="rel-summary-label">EMPRESAS INCLUIDAS</td><td class="rel-summary-val">${data.companies.length} emp.</td></tr><tr class="rel-summary-total"><td>TOTAL GENERAL GRUPO Bs.</td><td class="text-right font-mono">${formatBsAmount(data.totals.general)}</td></tr></tbody></table></div></div></div></div><div class="rel-footer mt-6">HOJA 1 DE 1 · TAMAÑO CARTA</div></article>`;
+return`<article id="relation-sheet-capture" class="rel-sheet"><div><div class="rel-banner">${getBrandLogoMarkup()}<div class="text-right leading-tight"><div class="text-sm sm:text-base font-extrabold tracking-wide uppercase">RELACIÓN DE</div><div class="text-sm sm:text-base font-extrabold tracking-wide uppercase">OBLIGACIONES</div></div></div><div class="px-6 pt-4 pb-2"><div class="rel-meta-grid mb-3.5"><div class="rel-meta-cell"><span class="font-bold text-slate-900">Control:</span><span class="font-mono text-slate-800">${escapeHtmlText(data.controlCode)}</span></div><div class="rel-meta-cell"><span class="font-bold text-slate-900">Periodo:</span><span class="text-slate-800 font-semibold">${escapeHtmlText(data.periodLabel)}</span></div><div class="rel-meta-cell"><span class="font-bold text-slate-900">${escapeHtmlText(data.headerTitleLabel)}</span><span class="text-slate-900 font-semibold uppercase">${escapeHtmlText(data.headerTitleValue)}</span></div><div class="rel-meta-cell"><span class="font-bold text-slate-900">Empresas con monto</span><span class="font-mono font-bold text-slate-900">${escapeHtmlText(data.companiesWithAmountText)}</span></div></div>${blocks}<div class="mt-4 pt-1 rel-bottom-grid ${isGrp?'':'single-col'}">${compSummaryBox}<div><table class="rel-summary-box"><tbody><tr><td class="rel-summary-label">TOTAL ${prefix} SENIAT Bs.</td><td class="rel-summary-val">${formatBsAmount(data.totals.seniat)}</td></tr><tr><td class="rel-summary-label">TOTAL ${prefix} IMPUESTO MUNICIPAL Bs.</td><td class="rel-summary-val">${formatBsAmount(data.totals.municipal)}</td></tr><tr><td class="rel-summary-label">TOTAL ${prefix} PARAFISCALES Bs.</td><td class="rel-summary-val">${formatBsAmount(data.totals.parafiscales)}</td></tr>${countRow}<tr class="rel-summary-total"><td>TOTAL GENERAL ${prefix} Bs.</td><td class="text-right font-mono">${formatBsAmount(data.totals.general)}</td></tr></tbody></table></div></div></div></div><div class="rel-footer mt-6">HOJA 1 DE 1 · TAMAÑO CARTA</div></article>`;
 }
 function getAvailableGroups(){const s=new Set();(Array.isArray(clients)?clients:[]).forEach(c=>{if(c.group&&String(c.group).trim())s.add(String(c.group).trim());});(Array.isArray(obligations)?obligations:[]).forEach(o=>{const g=getClientGroupName(o);if(g)s.add(g);});return Array.from(s).sort((a,b)=>a.localeCompare(b,'es'));}
-function populateRelationTargets(pref=''){const sel=document.getElementById('rel-target');if(!sel)return;const opts=getAvailableGroups(),cur=pref||sel.value;if(!opts.length){sel.innerHTML=`<option value="">Sin registros</option>`;return;}const chosen=opts.includes(cur)?cur:opts[0];sel.innerHTML=opts.map(o=>`<option value="${escapeHtmlText(o)}" ${o===chosen?'selected':''}>${escapeHtmlText(o)}</option>`).join('');}
+function getAvailableClientNames(){const s=new Set();(Array.isArray(clients)?clients:[]).forEach(c=>{if(c.name&&String(c.name).trim())s.add(String(c.name).trim());});(Array.isArray(obligations)?obligations:[]).forEach(o=>{if(o.clientName&&String(o.clientName).trim())s.add(String(o.clientName).trim());});return Array.from(s).sort((a,b)=>a.localeCompare(b,'es'));}
+function populateRelationTargets(pref=''){const mode=document.getElementById('rel-mode')?.value||'group',sel=document.getElementById('rel-target');if(!sel)return;const opts=mode==='group'?getAvailableGroups():getAvailableClientNames(),cur=pref||sel.value;if(!opts.length){sel.innerHTML=`<option value="">Sin registros</option>`;return;}const chosen=opts.includes(cur)?cur:opts[0];sel.innerHTML=opts.map(o=>`<option value="${escapeHtmlText(o)}" ${o===chosen?'selected':''}>${escapeHtmlText(o)}</option>`).join('');}
 function populateRelationPeriods(pref=''){const sel=document.getElementById('rel-period');if(!sel)return;const s=new Set();(Array.isArray(obligations)?obligations:[]).forEach(o=>{if(o.period&&String(o.period).trim())s.add(String(o.period).trim());});if(typeof getAvailableYears==='function'&&typeof ORDERED_MONTHS!=='undefined'){getAvailableYears().slice().reverse().forEach(yr=>ORDERED_MONTHS.forEach(mo=>s.add(`${mo} ${yr}`)));}const list=['ALL',...Array.from(s)],chosen=pref&&list.includes(pref)?pref:(s.has('Noviembre 2026')?'Noviembre 2026':'ALL');sel.innerHTML=list.map(p=>`<option value="${escapeHtmlText(p)}" ${p===chosen?'selected':''}>${p==='ALL'?'Todos los períodos':escapeHtmlText(p)}</option>`).join('');}
 function ensureControlCode(){const inp=document.getElementById('rel-control');if(!inp)return'REL-2026-0001';if(!inp.value.trim())inp.value=`REL-${new Date().getFullYear()}-${Math.floor(1000+Math.random()*9000)}`;return inp.value.trim();}
-function renderRelationPreview(){const c=document.getElementById('relation-preview-container');if(!c)return;const data=buildRelationData({targetValue:document.getElementById('rel-target')?.value||'',periodValue:document.getElementById('rel-period')?.value||'ALL',selectedCategories:getSelectedCategories(),statusValue:document.getElementById('rel-status')?.value||'PENDING',controlCode:ensureControlCode()});c.innerHTML=renderObligationsRelationHtml(data);const h=document.getElementById('rel-summary-hint');if(h)h.textContent=`${data.companies.length} empresa(s) · Total General: Bs. ${formatBsAmount(data.totals.general)}`;}
+function handleRelationModeChange(){populateRelationTargets();renderRelationPreview();}
+function renderRelationPreview(){const c=document.getElementById('relation-preview-container');if(!c)return;const data=buildRelationData({mode:document.getElementById('rel-mode')?.value||'group',targetValue:document.getElementById('rel-target')?.value||'',periodValue:document.getElementById('rel-period')?.value||'ALL',selectedCategories:getSelectedCategories(),statusValue:document.getElementById('rel-status')?.value||'PENDING',controlCode:ensureControlCode()});c.innerHTML=renderObligationsRelationHtml(data);const h=document.getElementById('rel-summary-hint');if(h)h.textContent=`${data.companies.length} empresa(s) · Total General: Bs. ${formatBsAmount(data.totals.general)}`;}
 async function downloadRelationPng(){
 const el=document.getElementById('relation-sheet-capture'),btn=document.getElementById('btn-download-png'),h=document.getElementById('rel-summary-hint');
 if(!el||typeof html2canvas!=='function'){if(h)h.textContent='No se pudo inicializar el exportador de PNG.';return;}
@@ -189,7 +202,7 @@ if(h)h.textContent=`PNG descargado: ${a.download}`;
 }catch(e){console.error(e);if(h)h.textContent='Error al generar el PNG. Intenta nuevamente.';}
 finally{if(btn){btn.disabled=false;btn.textContent=prev||'🖼️ Descargar PNG';}}
 }
-renderShell({pageId:'recibos',title:'Relación de Obligaciones',subtitle:'Emisión de relación por grupo con subtotales por categoría y resumen general'});
+renderShell({pageId:'recibos',title:'Relación de Obligaciones',subtitle:'Emisión de relación por grupo o empresa con subtotales y resumen general'});
 ensureControlCode();populateRelationPeriods();populateRelationTargets();renderRelationPreview();
 if(typeof onDataUpdated==='function')onDataUpdated(()=>{populateRelationTargets();renderRelationPreview();});
 if(typeof loadFromFirebase==='function')loadFromFirebase().then(()=>{populateRelationTargets();renderRelationPreview();});
