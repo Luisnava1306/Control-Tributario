@@ -12,49 +12,111 @@
 </head>
 <body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col p-4 antialiased">
 <div class="w-full max-w-6xl mx-auto bg-white min-h-[88vh] rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col md:flex-row">
-<aside id="nom-sidebar" class="w-full md:w-64 bg-slate-900 text-slate-100 flex flex-col justify-between shrink-0 p-4"></aside>
-<div class="flex-1 min-w-0 flex flex-col">
-<header id="nom-topbar" class="bg-slate-50/90 border-b border-slate-200 px-6 py-3.5 flex flex-wrap justify-between items-center gap-3"></header>
-<main class="p-6 flex-1 min-w-0 bg-white space-y-5">
-<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-<div class="bg-slate-50/80 border border-dashed border-slate-300 rounded-2xl p-4 flex flex-col justify-between gap-3">
-<div><div class="text-xs font-semibold text-slate-900">📥 Carga Masiva por CSV</div><p id="csv-feedback" class="text-[11px] text-slate-500 mt-1">Columnas: <span class="font-mono">rif_empresa;cedula;nombres_apellidos;cargo;fecha_ingreso;frecuencia_pago;moneda_referencia;salario_base;bono_no_salarial;estatus</span></p></div>
-<div class="flex flex-wrap items-center gap-2"><label class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium px-3.5 py-2 rounded-xl cursor-pointer transition">Subir archivo CSV<input type="file" accept=".csv,text/csv" onchange="importWorkersCsv(event)" class="hidden" /></label><button type="button" onclick="downloadCsvTemplate()" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-medium px-3 py-2 rounded-xl transition">Descargar plantilla CSV</button></div>
+<aside id="nom-sidebar" class="w-full md:w-64 bg-slate-900 text-slate-100 flex flex-col justify-between shrink-0 p-3"></aside>
+<div class="flex-1 min-w-0 flex flex-col overflow-hidden">
+<header id="nom-topbar" class="bg-slate-50/90 border-b border-slate-200 px-6 py-3.5 flex flex-wrap justify-between items-center gap-3 min-w-0"></header>
+<main class="p-6 flex-1 min-w-0 bg-white space-y-4 overflow-hidden">
+
+<!-- ACORDEÓN 1: ANEXO DE EMPRESAS -->
+<section class="border border-slate-200 rounded-2xl overflow-hidden min-w-0">
+<button type="button" onclick="toggleAccordion('acc-empresas','chev-empresas')" class="w-full px-4 py-3 bg-slate-50 hover:bg-slate-100 flex items-center justify-between gap-2 text-left transition">
+<div class="flex items-center gap-2 min-w-0">
+<span class="text-xs font-bold text-slate-900 truncate">🏢 Anexo de Empresas (Clientes Patronales)</span>
+<span id="badge-empresas-count" class="text-[11px] font-mono bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full shrink-0">0</span>
 </div>
-<form onsubmit="saveWorkerForm(event)" class="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 space-y-2.5">
-<div class="flex items-center justify-between"><span class="text-xs font-semibold text-slate-900">➕ Registrar Trabajador / Empresa</span><input type="hidden" id="edit-worker-id" /><button type="button" onclick="resetWorkerForm()" class="text-[11px] text-slate-500 hover:text-slate-800">Limpiar</button></div>
-<div class="grid grid-cols-2 gap-2">
-<input type="text" id="fw-rif" placeholder="RIF Empresa (Ej: J-50755840-1)" required class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-mono" />
-<input type="text" id="fw-company" placeholder="Razón Social Empresa" required class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs" />
-<input type="text" id="fw-cedula" placeholder="Cédula (Ej: V-20.282.976)" required class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-mono" />
-<input type="text" id="fw-name" placeholder="Apellidos y Nombres" required class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs" />
-<input type="text" id="fw-cargo" placeholder="Cargo" required class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs" />
-<input type="date" id="fw-ingreso" title="Fecha de ingreso" class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs" />
-<select id="fw-freq" class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs"><option value="Quincenal" selected>Quincenal</option><option value="Semanal">Semanal</option><option value="Mensual">Mensual</option></select>
-<div class="flex gap-1.5"><select id="fw-moneda" class="bg-white border border-slate-300 rounded-xl px-2 py-1.5 text-xs"><option value="USD" selected>USD</option><option value="Bs">Bs</option></select><input type="text" id="fw-base" placeholder="Salario" required class="w-1/2 bg-white border border-slate-300 rounded-xl px-2 py-1.5 text-xs font-mono" /><input type="text" id="fw-bono" placeholder="Bono" value="0" class="w-1/2 bg-white border border-slate-300 rounded-xl px-2 py-1.5 text-xs font-mono" /></div>
+<span id="chev-empresas" class="text-xs font-mono text-slate-500 shrink-0">▾</span>
+</button>
+<div id="acc-empresas" class="p-4 space-y-4 border-t border-slate-200 min-w-0">
+<form onsubmit="saveCompanyForm(event)" class="bg-slate-50/70 border border-slate-200 rounded-xl p-3 grid grid-cols-1 sm:grid-cols-4 gap-2 items-center min-w-0">
+<input type="text" id="fc-rif" placeholder="RIF Empresa (J-50755840-1)" required class="min-w-0 w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-mono" />
+<input type="text" id="fc-name" placeholder="Razón Social Empresa" required class="min-w-0 w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs sm:col-span-2" />
+<button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium py-1.5 px-3 rounded-xl transition">Guardar Empresa</button>
+</form>
+<div class="overflow-x-auto border border-slate-200 rounded-xl">
+<table class="w-full text-left border-collapse text-xs">
+<thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
+<tr><th class="py-2 px-3">RIF</th><th class="py-2 px-3">Razón Social</th><th class="py-2 px-3 text-center">Trabajadores</th><th class="py-2 px-3 text-center">Acción</th></tr>
+</thead>
+<tbody id="tbody-empresas" class="divide-y divide-slate-100"></tbody>
+</table>
 </div>
-<button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium py-2 rounded-xl transition">Guardar en nómina</button>
+</div>
+</section>
+
+<!-- ACORDEÓN 2: ANEXO DE TRABAJADORES -->
+<section class="border border-slate-200 rounded-2xl overflow-hidden min-w-0">
+<button type="button" onclick="toggleAccordion('acc-trabajadores','chev-trabajadores')" class="w-full px-4 py-3 bg-slate-50 hover:bg-slate-100 flex items-center justify-between gap-2 text-left transition">
+<div class="flex items-center gap-2 min-w-0">
+<span class="text-xs font-bold text-slate-900 truncate">👷 Anexo de Trabajadores (Alta y Carga CSV)</span>
+<span id="badge-trabajadores-count" class="text-[11px] font-mono bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full shrink-0">0</span>
+</div>
+<span id="chev-trabajadores" class="text-xs font-mono text-slate-500 shrink-0">▾</span>
+</button>
+<div id="acc-trabajadores" class="p-4 space-y-4 border-t border-slate-200 min-w-0">
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0">
+<div class="bg-slate-50/80 border border-dashed border-slate-300 rounded-2xl p-3.5 flex flex-col justify-between gap-3 min-w-0 overflow-hidden">
+<div class="min-w-0">
+<div class="text-xs font-semibold text-slate-900">📥 Carga Masiva por CSV</div>
+<p id="csv-feedback" class="text-[11px] text-slate-500 mt-1 break-words">CSV: <span class="font-mono text-[10px] break-all">rif_empresa;cedula;nombres_apellidos;cargo;fecha_ingreso;frecuencia_pago;moneda_referencia;salario_base;bono_no_salarial;estatus</span></p>
+</div>
+<div class="flex flex-wrap items-center gap-2">
+<label class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium px-3 py-1.5 rounded-xl cursor-pointer transition shrink-0">Subir CSV<input type="file" accept=".csv,text/csv" onchange="importWorkersCsv(event)" class="hidden" /></label>
+<button type="button" onclick="downloadCsvTemplate()" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-medium px-3 py-1.5 rounded-xl transition shrink-0">Plantilla CSV</button>
+</div>
+</div>
+
+<form onsubmit="saveWorkerForm(event)" class="bg-slate-50/80 border border-slate-200 rounded-2xl p-3.5 space-y-2 min-w-0 overflow-hidden">
+<div class="flex items-center justify-between gap-2">
+<span class="text-xs font-semibold text-slate-900 truncate">➕ Registrar / Editar Trabajador</span>
+<input type="hidden" id="edit-worker-id" />
+<button type="button" onclick="resetWorkerForm()" class="text-[11px] text-slate-500 hover:text-slate-800 shrink-0">Limpiar</button>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
+<input type="text" id="fw-rif" placeholder="RIF Empresa (J-50755840-1)" required class="min-w-0 w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-mono" />
+<input type="text" id="fw-company" placeholder="Razón Social Empresa" required class="min-w-0 w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs" />
+<input type="text" id="fw-cedula" placeholder="Cédula (V-20.282.976)" required class="min-w-0 w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-mono" />
+<input type="text" id="fw-name" placeholder="Apellidos y Nombres" required class="min-w-0 w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs" />
+<input type="text" id="fw-cargo" placeholder="Cargo" required class="min-w-0 w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs" />
+<input type="date" id="fw-ingreso" title="Fecha de ingreso" class="min-w-0 w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs" />
+<select id="fw-freq" class="min-w-0 w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs"><option value="Quincenal" selected>Quincenal</option><option value="Semanal">Semanal</option><option value="Mensual">Mensual</option></select>
+<div class="grid grid-cols-3 gap-1.5 min-w-0"><select id="fw-moneda" class="min-w-0 w-full bg-white border border-slate-300 rounded-xl px-1.5 py-1.5 text-xs"><option value="USD" selected>USD</option><option value="Bs">Bs</option></select><input type="text" id="fw-base" placeholder="Sal." required class="min-w-0 w-full bg-white border border-slate-300 rounded-xl px-2 py-1.5 text-xs font-mono" /><input type="text" id="fw-bono" placeholder="Bono" value="0" class="min-w-0 w-full bg-white border border-slate-300 rounded-xl px-2 py-1.5 text-xs font-mono" /></div>
+</div>
+<button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium py-1.5 rounded-xl transition">Guardar trabajador</button>
 </form>
 </div>
-<div class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-<div class="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2"><select id="filter-clients-company" onchange="renderClientsTable()" class="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-800"></select><input type="text" id="filter-clients-search" oninput="renderClientsTable()" placeholder="Buscar por nombre, cédula o cargo..." class="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs w-64" /></div>
-<div class="overflow-x-auto"><table class="w-full text-left border-collapse text-xs"><thead class="bg-slate-100 text-slate-700 border-b border-slate-200"><tr><th class="py-2.5 px-3">Empresa</th><th class="py-2.5 px-3">Trabajador / Cédula</th><th class="py-2.5 px-3">Cargo</th><th class="py-2.5 px-3">Frecuencia</th><th class="py-2.5 px-3 text-right">Salario Base</th><th class="py-2.5 px-3 text-right">Bono No Sal.</th><th class="py-2.5 px-3 text-center">Acciones</th></tr></thead><tbody id="tbody-clients" class="divide-y divide-slate-100"></tbody></table></div>
+
+<div class="bg-white border border-slate-200 rounded-xl overflow-hidden min-w-0">
+<div class="p-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+<select id="filter-clients-company" onchange="renderClientsTable()" class="min-w-0 max-w-full bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-800"></select>
+<input type="text" id="filter-clients-search" oninput="renderClientsTable()" placeholder="Buscar nombre, cédula o cargo..." class="min-w-0 w-full sm:w-64 bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs" />
 </div>
+<div class="overflow-x-auto"><table class="w-full text-left border-collapse text-xs"><thead class="bg-slate-100 text-slate-700 border-b border-slate-200"><tr><th class="py-2 px-3">Empresa</th><th class="py-2 px-3">Trabajador / Cédula</th><th class="py-2 px-3">Cargo</th><th class="py-2 px-3">Frecuencia</th><th class="py-2 px-3 text-right">Salario Base</th><th class="py-2 px-3 text-right">Bono No Sal.</th><th class="py-2 px-3 text-center">Acciones</th></tr></thead><tbody id="tbody-clients" class="divide-y divide-slate-100"></tbody></table></div>
+</div>
+</div>
+</section>
+
 </main>
 </div>
 </div>
 <script src="js/core.js"></script>
 <script src="js/nomina.js"></script>
 <script>
+const KEY_COMPANIES='lc_nomina_companies_v1';
+let nomCompanies=[];
+function toggleAccordion(panelId,chevId){const p=document.getElementById(panelId),c=document.getElementById(chevId);if(!p)return;p.classList.toggle('hidden');if(c)c.textContent=p.classList.contains('hidden')?'▸':'▾';}
+function loadCompanies(){try{nomCompanies=JSON.parse(localStorage.getItem(KEY_COMPANIES)||'[]');}catch(_){nomCompanies=[];}getDistinctCompanies().forEach(c=>{if(!nomCompanies.some(x=>normRif(x.rif)===normRif(c.rif)))nomCompanies.push({rif:normRif(c.rif),name:c.name});});localStorage.setItem(KEY_COMPANIES,JSON.stringify(nomCompanies));}
+function saveCompanyForm(e){e.preventDefault();const rif=normRif(document.getElementById('fc-rif').value),name=document.getElementById('fc-name').value.trim();if(!name)return;const idx=nomCompanies.findIndex(x=>normRif(x.rif)===rif);if(idx!==-1)nomCompanies[idx]={rif,name};else nomCompanies.push({rif,name});nomWorkers.forEach(w=>{if(normRif(w.rif)===rif)w.companyName=name;});localStorage.setItem(KEY_COMPANIES,JSON.stringify(nomCompanies));persistNomina();document.getElementById('fc-rif').value='';document.getElementById('fc-name').value='';fillCompanySelect('filter-clients-company',true);renderEmpresasTable();renderClientsTable();}
+function filterByCompanyFromAccordion(rif){document.getElementById('filter-clients-company').value=rif;document.getElementById('acc-trabajadores').classList.remove('hidden');document.getElementById('chev-trabajadores').textContent='▾';renderClientsTable();}
+function renderEmpresasTable(){document.getElementById('badge-empresas-count').textContent=nomCompanies.length;document.getElementById('tbody-empresas').innerHTML=nomCompanies.map(c=>{const cnt=nomWorkers.filter(w=>normRif(w.rif)===normRif(c.rif)).length;return`<tr class="hover:bg-slate-50"><td class="py-2 px-3 font-mono font-semibold text-slate-800">${c.rif}</td><td class="py-2 px-3 font-medium text-slate-900">${c.name}</td><td class="py-2 px-3 text-center font-mono">${cnt}</td><td class="py-2 px-3 text-center"><button type="button" onclick="filterByCompanyFromAccordion('${c.rif}')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-medium">Ver trabajadores</button></td></tr>`;}).join('')||`<tr><td colspan="4" class="py-5 text-center text-slate-400">Registra una empresa o importa un CSV de trabajadores.</td></tr>`;}
 function parseCsvRows(text){const lines=String(text||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);if(lines.length<2)return[];const sep=lines[0].includes(';')?';':(lines[0].includes('\t')?'\t':','),headers=lines[0].split(sep).map(h=>h.trim().toLowerCase().replace(/^["']|["']$/g,'')),col=n=>headers.indexOf(n),res=[];for(let i=1;i<lines.length;i++){const c=lines[i].split(sep).map(x=>x.trim().replace(/^["']|["']$/g,''));if(!c.some(Boolean))continue;const rif=normRif(c[col('rif_empresa')]??c[0]??''),cedula=c[col('cedula')]??c[1]??'',name=c[col('nombres_apellidos')]??c[2]??'';if(!cedula&&!name)continue;res.push({id:`wrk_${Date.now()}_${i}_${Math.random().toString(36).slice(2,6)}`,rif,companyName:resolveCompanyName(rif,c[col('empresa')]||''),cedula,name,cargo:c[col('cargo')]??c[3]??'Empleado',fechaIngreso:c[col('fecha_ingreso')]??c[4]??'',frecuencia:c[col('frecuencia_pago')]??c[5]??'Quincenal',moneda:(c[col('moneda_referencia')]??c[6]??'USD').toUpperCase().includes('BS')?'Bs':'USD',salarioBase:pNum(c[col('salario_base')]??c[7]??0),bonoNoSalarial:pNum(c[col('bono_no_salarial')]??c[8]??0),estatus:c[col('estatus')]??c[9]??'Activo'});}return res;}
-async function importWorkersCsv(e){const f=e.target?.files?.[0];if(!f)return;const parsed=parseCsvRows(await f.text());if(!parsed.length){document.getElementById('csv-feedback').textContent='No se detectaron registros válidos en el CSV.';return;}parsed.forEach(item=>{const idx=nomWorkers.findIndex(w=>normRif(w.rif)===item.rif&&w.cedula===item.cedula);if(idx!==-1)nomWorkers[idx]={...nomWorkers[idx],...item,id:nomWorkers[idx].id};else nomWorkers.push(item);});persistNomina();fillCompanySelect('filter-clients-company',true);renderClientsTable();document.getElementById('csv-feedback').textContent=`✅ Se importaron/actualizaron ${parsed.length} trabajadores desde "${f.name}".`;e.target.value='';}
+async function importWorkersCsv(e){const f=e.target?.files?.[0];if(!f)return;const parsed=parseCsvRows(await f.text());if(!parsed.length){document.getElementById('csv-feedback').textContent='No se detectaron registros válidos en el CSV.';return;}parsed.forEach(item=>{const idx=nomWorkers.findIndex(w=>normRif(w.rif)===item.rif&&w.cedula===item.cedula);if(idx!==-1)nomWorkers[idx]={...nomWorkers[idx],...item,id:nomWorkers[idx].id};else nomWorkers.push(item);if(!nomCompanies.some(c=>normRif(c.rif)===item.rif))nomCompanies.push({rif:item.rif,name:item.companyName});});localStorage.setItem(KEY_COMPANIES,JSON.stringify(nomCompanies));persistNomina();fillCompanySelect('filter-clients-company',true);renderEmpresasTable();renderClientsTable();document.getElementById('csv-feedback').textContent=`✅ Se importaron/actualizaron ${parsed.length} trabajadores desde "${f.name}".`;e.target.value='';}
 function downloadCsvTemplate(){const csv='\uFEFFrif_empresa;cedula;nombres_apellidos;cargo;fecha_ingreso;frecuencia_pago;moneda_referencia;salario_base;bono_no_salarial;estatus\nJ-50755840-1;V-20.282.976;Barreto Camacho, Luis Jose;Gerente de Tienda;2025-12-12;Quincenal;USD;212.00;40.00;Activo\n',a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));a.download='plantilla_nomina_trabajadores.csv';a.click();}
-function saveWorkerForm(e){e.preventDefault();const editId=document.getElementById('edit-worker-id').value,rif=normRif(document.getElementById('fw-rif').value),compInput=document.getElementById('fw-company').value.trim(),data={id:editId||`wrk_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,rif,companyName:resolveCompanyName(rif,compInput),cedula:document.getElementById('fw-cedula').value.trim(),name:document.getElementById('fw-name').value.trim(),cargo:document.getElementById('fw-cargo').value.trim(),fechaIngreso:document.getElementById('fw-ingreso').value,frecuencia:document.getElementById('fw-freq').value,moneda:document.getElementById('fw-moneda').value,salarioBase:pNum(document.getElementById('fw-base').value),bonoNoSalarial:pNum(document.getElementById('fw-bono').value),estatus:'Activo'};if(compInput)nomWorkers.forEach(w=>{if(normRif(w.rif)===rif)w.companyName=compInput;});nomWorkers=editId?nomWorkers.map(w=>w.id===editId?data:w):[...nomWorkers,data];persistNomina();fillCompanySelect('filter-clients-company',true);resetWorkerForm();renderClientsTable();}
+function saveWorkerForm(e){e.preventDefault();const editId=document.getElementById('edit-worker-id').value,rif=normRif(document.getElementById('fw-rif').value),compInput=document.getElementById('fw-company').value.trim(),data={id:editId||`wrk_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,rif,companyName:resolveCompanyName(rif,compInput),cedula:document.getElementById('fw-cedula').value.trim(),name:document.getElementById('fw-name').value.trim(),cargo:document.getElementById('fw-cargo').value.trim(),fechaIngreso:document.getElementById('fw-ingreso').value,frecuencia:document.getElementById('fw-freq').value,moneda:document.getElementById('fw-moneda').value,salarioBase:pNum(document.getElementById('fw-base').value),bonoNoSalarial:pNum(document.getElementById('fw-bono').value),estatus:'Activo'};if(!nomCompanies.some(c=>normRif(c.rif)===rif))nomCompanies.push({rif,name:data.companyName});else if(compInput){nomCompanies=nomCompanies.map(c=>normRif(c.rif)===rif?{rif,name:compInput}:c);nomWorkers.forEach(w=>{if(normRif(w.rif)===rif)w.companyName=compInput;});}localStorage.setItem(KEY_COMPANIES,JSON.stringify(nomCompanies));nomWorkers=editId?nomWorkers.map(w=>w.id===editId?data:w):[...nomWorkers,data];persistNomina();fillCompanySelect('filter-clients-company',true);resetWorkerForm();renderEmpresasTable();renderClientsTable();}
 function editWorker(id){const w=nomWorkers.find(x=>x.id===id);if(!w)return;document.getElementById('edit-worker-id').value=w.id;document.getElementById('fw-rif').value=w.rif;document.getElementById('fw-company').value=w.companyName;document.getElementById('fw-cedula').value=w.cedula;document.getElementById('fw-name').value=w.name;document.getElementById('fw-cargo').value=w.cargo;document.getElementById('fw-ingreso').value=w.fechaIngreso||'';document.getElementById('fw-freq').value=w.frecuencia||'Quincenal';document.getElementById('fw-moneda').value=w.moneda||'USD';document.getElementById('fw-base').value=w.salarioBase;document.getElementById('fw-bono').value=w.bonoNoSalarial;}
-function deleteWorker(id){if(!confirm('¿Eliminar este trabajador?'))return;nomWorkers=nomWorkers.filter(w=>w.id!==id);persistNomina();fillCompanySelect('filter-clients-company',true);renderClientsTable();}
+function deleteWorker(id){if(!confirm('¿Eliminar este trabajador?'))return;nomWorkers=nomWorkers.filter(w=>w.id!==id);persistNomina();fillCompanySelect('filter-clients-company',true);renderEmpresasTable();renderClientsTable();}
 function resetWorkerForm(){document.getElementById('edit-worker-id').value='';['fw-cedula','fw-name','fw-cargo','fw-ingreso','fw-base'].forEach(id=>document.getElementById(id).value='');document.getElementById('fw-bono').value='0';}
-function renderClientsTable(){const comp=document.getElementById('filter-clients-company').value,q=document.getElementById('filter-clients-search').value.trim().toLowerCase(),rows=nomWorkers.filter(w=>{if(comp&&normRif(w.rif)!==comp)return false;if(q&&!`${w.name} ${w.cedula} ${w.cargo} ${w.companyName} ${w.rif}`.toLowerCase().includes(q))return false;return true;});document.getElementById('tbody-clients').innerHTML=rows.map(w=>`<tr class="hover:bg-slate-50"><td class="py-2.5 px-3"><div class="font-semibold text-slate-800">${w.companyName}</div><div class="text-[11px] font-mono text-slate-500">${w.rif}</div></td><td class="py-2.5 px-3"><div class="font-medium text-slate-900">${w.name}</div><div class="text-[11px] font-mono text-slate-500">${w.cedula}</div></td><td class="py-2.5 px-3 text-slate-700">${w.cargo}</td><td class="py-2.5 px-3 text-slate-600">${w.frecuencia}</td><td class="py-2.5 px-3 text-right font-mono">${w.moneda==='USD'?'$ ':'Bs. '}${fBs(w.salarioBase)}</td><td class="py-2.5 px-3 text-right font-mono">${w.moneda==='USD'?'$ ':'Bs. '}${fBs(w.bonoNoSalarial)}</td><td class="py-2.5 px-3 text-center space-x-1"><button type="button" onclick="editWorker('${w.id}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px]">Editar</button><button type="button" onclick="deleteWorker('${w.id}')" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-[11px]">Borrar</button></td></tr>`).join('')||`<tr><td colspan="7" class="py-8 text-center text-slate-400">No hay trabajadores registrados todavía.</td></tr>`;}
-initNominaCore({tab:'clientes',title:'1. Clientes y Trabajadores',subtitle:'Directorio de empresas patronales, alta de trabajadores y carga masiva CSV'}).then(()=>{fillCompanySelect('filter-clients-company',true);renderClientsTable();});
+function renderClientsTable(){document.getElementById('badge-trabajadores-count').textContent=nomWorkers.length;const comp=document.getElementById('filter-clients-company').value,q=document.getElementById('filter-clients-search').value.trim().toLowerCase(),rows=nomWorkers.filter(w=>{if(comp&&normRif(w.rif)!==comp)return false;if(q&&!`${w.name} ${w.cedula} ${w.cargo} ${w.companyName} ${w.rif}`.toLowerCase().includes(q))return false;return true;});document.getElementById('tbody-clients').innerHTML=rows.map(w=>`<tr class="hover:bg-slate-50"><td class="py-2 px-3"><div class="font-semibold text-slate-800">${w.companyName}</div><div class="text-[11px] font-mono text-slate-500">${w.rif}</div></td><td class="py-2 px-3"><div class="font-medium text-slate-900">${w.name}</div><div class="text-[11px] font-mono text-slate-500">${w.cedula}</div></td><td class="py-2 px-3 text-slate-700">${w.cargo}</td><td class="py-2 px-3 text-slate-600">${w.frecuencia}</td><td class="py-2 px-3 text-right font-mono">${w.moneda==='USD'?'$ ':'Bs. '}${fBs(w.salarioBase)}</td><td class="py-2 px-3 text-right font-mono">${w.moneda==='USD'?'$ ':'Bs. '}${fBs(w.bonoNoSalarial)}</td><td class="py-2 px-3 text-center space-x-1"><button type="button" onclick="editWorker('${w.id}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px]">Editar</button><button type="button" onclick="deleteWorker('${w.id}')" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-[11px]">Borrar</button></td></tr>`).join('')||`<tr><td colspan="7" class="py-8 text-center text-slate-400">No hay trabajadores registrados todavía.</td></tr>`;}
+initNominaCore({tab:'clientes',title:'1. Clientes y Trabajadores',subtitle:'Anexo de empresas, anexo de trabajadores y carga masiva CSV'}).then(()=>{loadCompanies();fillCompanySelect('filter-clients-company',true);renderEmpresasTable();renderClientsTable();});
 </script>
 </body>
 </html>
