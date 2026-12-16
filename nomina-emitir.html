@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nómina - 2. Configurar / Emitir Nómina</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{sans:['"Plus Jakarta Sans"','system-ui','sans-serif'],mono:['"JetBrains Mono"','monospace']}}}}</script>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col p-4 antialiased">
+<div class="w-full max-w-6xl mx-auto bg-white min-h-[88vh] rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col md:flex-row">
+<aside id="nom-sidebar" class="w-full md:w-64 bg-slate-900 text-slate-100 flex flex-col justify-between shrink-0 p-4"></aside>
+<div class="flex-1 min-w-0 flex flex-col">
+<header id="nom-topbar" class="bg-slate-50/90 border-b border-slate-200 px-6 py-3.5 flex flex-wrap justify-between items-center gap-3"></header>
+<main class="p-6 flex-1 min-w-0 bg-white space-y-5">
+<div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+<div><label class="text-xs font-medium text-slate-700 mb-1 block">Empresa a liquidar *</label><select id="emit-company" onchange="renderEmitTable()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900"></select></div>
+<div><label class="text-xs font-medium text-slate-700 mb-1 block">Tipo de Período</label><select id="emit-period-type" onchange="renderEmitTable()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-medium text-slate-900"><option value="Quincenal" selected>Quincenal (15 días)</option><option value="Semanal">Semanal (7 días)</option><option value="Mensual">Mensual (30 días)</option></select></div>
+<div><label class="text-xs font-medium text-slate-700 mb-1 block">Período / Descripción *</label><input type="text" id="emit-period-label" value="1ra Quincena Diciembre 2026" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900" /></div>
+<div><label class="text-xs font-medium text-slate-700 mb-1 block">Tasa BCV (Bs./USD) *</label><input type="text" id="emit-bcv" value="50,00" oninput="renderEmitTable()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-900" /></div>
+<div><button type="button" onclick="emitPayrollBatch()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 px-3 rounded-xl text-xs transition shadow-sm">✅ Emitir y Registrar Nómina</button></div>
+</div>
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+<div class="bg-slate-50 border border-slate-200 rounded-xl p-3"><div class="text-[11px] text-slate-500">Salarios Base (USD)</div><div id="emit-tot-base-usd" class="text-sm font-mono font-bold text-slate-900 mt-0.5">$ 0,00</div></div>
+<div class="bg-slate-50 border border-slate-200 rounded-xl p-3"><div class="text-[11px] text-slate-500">Bonos No Salariales (USD)</div><div id="emit-tot-bono-usd" class="text-sm font-mono font-bold text-slate-900 mt-0.5">$ 0,00</div></div>
+<div class="bg-slate-50 border border-slate-200 rounded-xl p-3"><div class="text-[11px] text-slate-500">Deducciones / Préstamos (Bs.)</div><div id="emit-tot-ded-bs" class="text-sm font-mono font-bold text-red-600 mt-0.5">Bs. 0,00</div></div>
+<div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3"><div class="text-[11px] text-emerald-800 font-medium">Total Neto Nómina (Bs.)</div><div id="emit-tot-net-bs" class="text-sm font-mono font-bold text-emerald-700 mt-0.5">Bs. 0,00</div></div>
+</div>
+<div class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+<div class="overflow-x-auto"><table class="w-full text-left border-collapse text-xs"><thead class="bg-slate-100 text-slate-700 border-b border-slate-200"><tr><th class="py-2.5 px-3">Trabajador</th><th class="py-2.5 px-2.5 text-right">Base</th><th class="py-2.5 px-2.5 text-right">Bono</th><th class="py-2.5 px-2.5 text-center">Festivos (d)</th><th class="py-2.5 px-2.5 text-center">Faltas (d)</th><th class="py-2.5 px-2.5 text-right">Préstamo (Bs)</th><th class="py-2.5 px-2.5 text-right">Sal. Diario (Bs)</th><th class="py-2.5 px-3 text-right">Neto a Pagar (Bs)</th></tr></thead><tbody id="tbody-emit" class="divide-y divide-slate-100"></tbody></table></div>
+</div>
+</main>
+</div>
+</div>
+<script src="js/core.js"></script>
+<script src="js/nomina.js"></script>
+<script>
+function setDraftAdj(id,key,val){if(!draftAdjustments[id])draftAdjustments[id]={holidays:0,absences:0,loanBs:0};draftAdjustments[id][key]=Math.max(0,pNum(val));renderEmitTable();}
+function renderEmitTable(){const rif=document.getElementById('emit-company').value,pType=document.getElementById('emit-period-type').value,bcv=Math.max(0.01,pNum(document.getElementById('emit-bcv').value));localStorage.setItem(KEY_BCV,String(bcv));const list=nomWorkers.filter(w=>normRif(w.rif)===rif&&w.estatus!=='Inactivo');let totBaseUsd=0,totBonoUsd=0,totDedBs=0,totNetBs=0;document.getElementById('tbody-emit').innerHTML=list.map(w=>{const r=computeReceipt(w,bcv,pType);totBaseUsd+=r.baseUsd;totBonoUsd+=r.bonoUsd;totDedBs+=r.totalDedBs;totNetBs+=r.netBs;return`<tr class="hover:bg-slate-50"><td class="py-2 px-3"><div class="font-semibold text-slate-900">${w.name}</div><div class="text-[11px] font-mono text-slate-500">${w.cedula} · ${w.cargo}</div></td><td class="py-2 px-2.5 text-right font-mono">${w.moneda==='USD'?'$ ':'Bs. '}${fBs(w.salarioBase)}</td><td class="py-2 px-2.5 text-right font-mono">${w.moneda==='USD'?'$ ':'Bs. '}${fBs(w.bonoNoSalarial)}</td><td class="py-2 px-2.5 text-center"><input type="number" min="0" step="1" value="${r.holidays}" onchange="setDraftAdj('${w.id}','holidays',this.value)" class="w-14 border border-slate-300 rounded-lg px-1.5 py-1 text-center font-mono text-xs" /></td><td class="py-2 px-2.5 text-center"><input type="number" min="0" step="0.5" value="${r.absences}" onchange="setDraftAdj('${w.id}','absences',this.value)" class="w-14 border border-slate-300 rounded-lg px-1.5 py-1 text-center font-mono text-xs" /></td><td class="py-2 px-2.5 text-right"><input type="text" value="${r.loanBs?fBs(r.loanBs):'0,00'}" onchange="setDraftAdj('${w.id}','loanBs',this.value)" class="w-24 border border-slate-300 rounded-lg px-2 py-1 text-right font-mono text-xs" /></td><td class="py-2 px-2.5 text-right font-mono text-slate-600">Bs. ${fBs(r.dailyBs)}</td><td class="py-2 px-3 text-right font-mono font-bold text-emerald-700">Bs. ${fBs(r.netBs)}</td></tr>`;}).join('')||`<tr><td colspan="8" class="py-8 text-center text-slate-400">Carga trabajadores en la ventana 1. Clientes y Trabajadores.</td></tr>`;document.getElementById('emit-tot-base-usd').textContent=`$ ${fBs(totBaseUsd)}`;document.getElementById('emit-tot-bono-usd').textContent=`$ ${fBs(totBonoUsd)}`;document.getElementById('emit-tot-ded-bs').textContent=`Bs. ${fBs(totDedBs)}`;document.getElementById('emit-tot-net-bs').textContent=`Bs. ${fBs(totNetBs)}`;}
+function emitPayrollBatch(){const rif=document.getElementById('emit-company').value;if(!rif)return alert('Selecciona una empresa primero.');const list=nomWorkers.filter(w=>normRif(w.rif)===rif&&w.estatus!=='Inactivo');if(!list.length)return alert('Esta empresa no tiene trabajadores activos.');const pType=document.getElementById('emit-period-type').value,pLabel=document.getElementById('emit-period-label').value.trim()||`${pType} ${new Date().toLocaleDateString('es-VE')}`,bcv=Math.max(0.01,pNum(document.getElementById('emit-bcv').value)),companyName=resolveCompanyName(rif),receipts=list.map(w=>computeReceipt(w,bcv,pType)),totals=receipts.reduce((acc,r)=>{acc.baseUsd+=r.baseUsd;acc.bonoUsd+=r.bonoUsd;acc.assignBs+=r.totalAssignBs;acc.dedBs+=r.totalDedBs;acc.netBs+=r.netBs;return acc;},{baseUsd:0,bonoUsd:0,assignBs:0,dedBs:0,netBs:0});nomBatches.unshift({id:`nom_${Date.now()}`,createdAt:new Date().toISOString().slice(0,10),rif,companyName,periodType:pType,periodLabel:pLabel,bcv,totals,receipts});list.forEach(w=>delete draftAdjustments[w.id]);persistNomina();window.location.href='nomina-consultas.html';}
+initNominaCore({tab:'emitir',title:'2. Configurar / Emitir Nómina',subtitle:'Cálculo por período, tasa BCV, festivos, faltas, préstamos y emisión'}).then(()=>{const savedBcv=localStorage.getItem(KEY_BCV);if(savedBcv&&pNum(savedBcv)>0)document.getElementById('emit-bcv').value=fBs(pNum(savedBcv));fillCompanySelect('emit-company',false);renderEmitTable();});
+</script>
+</body>
+</html>

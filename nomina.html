@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Nómina - 1. Clientes y Trabajadores</title>
+<title>Legal & Contable. - Módulo de Nómina</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -12,49 +12,385 @@
 </head>
 <body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col p-4 antialiased">
 <div class="w-full max-w-6xl mx-auto bg-white min-h-[88vh] rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col md:flex-row">
-<aside id="nom-sidebar" class="w-full md:w-64 bg-slate-900 text-slate-100 flex flex-col justify-between shrink-0 p-4"></aside>
+<aside id="sidebar-nav" class="hidden w-full md:w-64 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 flex flex-col justify-between shrink-0"></aside>
 <div class="flex-1 min-w-0 flex flex-col">
-<header id="nom-topbar" class="bg-slate-50/90 border-b border-slate-200 px-6 py-3.5 flex flex-wrap justify-between items-center gap-3"></header>
-<main class="p-6 flex-1 min-w-0 bg-white space-y-5">
-<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-<div class="bg-slate-50/80 border border-dashed border-slate-300 rounded-2xl p-4 flex flex-col justify-between gap-3">
-<div><div class="text-xs font-semibold text-slate-900">📥 Carga Masiva por CSV</div><p id="csv-feedback" class="text-[11px] text-slate-500 mt-1">Columnas: <span class="font-mono">rif_empresa;cedula;nombres_apellidos;cargo;fecha_ingreso;frecuencia_pago;moneda_referencia;salario_base;bono_no_salarial;estatus</span></p></div>
-<div class="flex flex-wrap items-center gap-2"><label class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium px-3.5 py-2 rounded-xl cursor-pointer transition">Subir archivo CSV<input type="file" accept=".csv,text/csv" onchange="importWorkersCsv(event)" class="hidden" /></label><button type="button" onclick="downloadCsvTemplate()" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-medium px-3 py-2 rounded-xl transition">Descargar plantilla CSV</button></div>
+<header id="top-header" class="bg-slate-50/80 border-b border-slate-200 px-6 py-3.5 flex flex-wrap justify-between items-center gap-3"></header>
+<main class="p-6 flex-1 min-w-0 bg-white space-y-6">
+
+<!-- Barra de control: Empresa, Período y Tasa BCV -->
+<section class="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+<div>
+<label class="text-xs font-medium text-slate-700 mb-1 block">RIF / Empresa</label>
+<input type="text" id="nom-rif-filter" oninput="renderPayrollTable()" placeholder="Ej: J-50755840-1" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none" />
 </div>
-<form onsubmit="saveWorkerForm(event)" class="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 space-y-2.5">
-<div class="flex items-center justify-between"><span class="text-xs font-semibold text-slate-900">➕ Registrar Trabajador / Empresa</span><input type="hidden" id="edit-worker-id" /><button type="button" onclick="resetWorkerForm()" class="text-[11px] text-slate-500 hover:text-slate-800">Limpiar</button></div>
-<div class="grid grid-cols-2 gap-2">
-<input type="text" id="fw-rif" placeholder="RIF Empresa (Ej: J-50755840-1)" required class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-mono" />
-<input type="text" id="fw-company" placeholder="Razón Social Empresa" required class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs" />
-<input type="text" id="fw-cedula" placeholder="Cédula (Ej: V-20.282.976)" required class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-mono" />
-<input type="text" id="fw-name" placeholder="Apellidos y Nombres" required class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs" />
-<input type="text" id="fw-cargo" placeholder="Cargo" required class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs" />
-<input type="date" id="fw-ingreso" title="Fecha de ingreso" class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs" />
-<select id="fw-freq" class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs"><option value="Quincenal" selected>Quincenal</option><option value="Semanal">Semanal</option><option value="Mensual">Mensual</option></select>
-<div class="flex gap-1.5"><select id="fw-moneda" class="bg-white border border-slate-300 rounded-xl px-2 py-1.5 text-xs"><option value="USD" selected>USD</option><option value="Bs">Bs</option></select><input type="text" id="fw-base" placeholder="Salario" required class="w-1/2 bg-white border border-slate-300 rounded-xl px-2 py-1.5 text-xs font-mono" /><input type="text" id="fw-bono" placeholder="Bono" value="0" class="w-1/2 bg-white border border-slate-300 rounded-xl px-2 py-1.5 text-xs font-mono" /></div>
+<div>
+<label class="text-xs font-medium text-slate-700 mb-1 block">Período de cálculo</label>
+<select id="nom-period-type" onchange="renderPayrollTable()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-medium text-slate-900 focus:border-blue-600 focus:outline-none">
+<option value="Quincenal" selected>Quincenal (15 días)</option>
+<option value="Semanal">Semanal (7 días)</option>
+<option value="Mensual">Mensual (30 días)</option>
+</select>
 </div>
-<button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium py-2 rounded-xl transition">Guardar en nómina</button>
+<div>
+<label class="text-xs font-medium text-slate-700 mb-1 block">Etiqueta / Fecha Período</label>
+<input type="text" id="nom-period-label" value="1ra Quincena Dic 2026" oninput="renderPayrollTable()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none" />
+</div>
+<div>
+<label class="text-xs font-medium text-slate-700 mb-1 block">Tasa BCV (Bs. / USD)</label>
+<input type="text" id="nom-bcv-rate" value="50,00" oninput="handleBcvChange(this.value)" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono font-semibold text-slate-900 focus:border-blue-600 focus:outline-none" />
+</div>
+<div class="flex gap-2">
+<button type="button" onclick="window.print()" class="flex-1 bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium py-2.5 px-3 rounded-xl transition">🖨️ PDF / Imprimir</button>
+<button type="button" onclick="clearAllPayrollData()" class="bg-white hover:bg-red-50 text-red-600 border border-red-200 text-xs font-medium py-2.5 px-3 rounded-xl transition" title="Borrar nómina guardada">🗑️</button>
+</div>
+</section>
+
+<!-- Importación CSV + Alta rápida de trabajador -->
+<section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+<div class="bg-slate-50/60 border border-dashed border-slate-300 rounded-2xl p-4 flex flex-col justify-between gap-3">
+<div>
+<div class="text-xs font-semibold text-slate-800">📥 Carga Masiva de Trabajadores (CSV)</div>
+<p id="nom-csv-status" class="text-[11px] text-slate-500 mt-1">Columnas: rif_empresa;cedula;nombres_apellidos;cargo;fecha_ingreso;frecuencia_pago;moneda_referencia;salario_base;bono_no_salarial;estatus</p>
+</div>
+<div class="flex flex-wrap items-center gap-2">
+<label class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium px-3.5 py-2 rounded-xl cursor-pointer transition">
+Seleccionar CSV
+<input type="file" id="nom-csv-input" accept=".csv,text/csv" onchange="handleCsvUpload(event)" class="hidden" />
+</label>
+<button type="button" onclick="loadSampleWorkers()" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-medium px-3 py-2 rounded-xl transition">Cargar ejemplo (J-50755840-1)</button>
+</div>
+</div>
+
+<form onsubmit="addOrUpdateWorker(event)" class="bg-slate-50/60 border border-slate-200 rounded-2xl p-4 space-y-2.5">
+<div class="flex items-center justify-between">
+<span class="text-xs font-semibold text-slate-800">➕ Agregar Trabajador Manual</span>
+<span id="nom-worker-count" class="text-[11px] font-mono text-slate-500">0 trabajadores</span>
+</div>
+<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+<input type="text" id="w-rif" placeholder="RIF Empresa (J-...)" required class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-mono" />
+<input type="text" id="w-cedula" placeholder="Cédula (V-...)" required class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-mono" />
+<input type="text" id="w-name" placeholder="Nombres y apellidos" required class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs col-span-2 sm:col-span-1" />
+<input type="text" id="w-cargo" placeholder="Cargo" value="Empleado" class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs" />
+<select id="w-moneda" class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs">
+<option value="USD" selected>Ref: USD</option>
+<option value="Bs">Ref: Bs.</option>
+</select>
+<div class="flex gap-1.5">
+<input type="text" id="w-base" placeholder="Salario" required class="w-1/2 bg-white border border-slate-300 rounded-xl px-2 py-1.5 text-xs font-mono" />
+<input type="text" id="w-bono" placeholder="Bono" value="0" class="w-1/2 bg-white border border-slate-300 rounded-xl px-2 py-1.5 text-xs font-mono" />
+</div>
+</div>
+<button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium py-2 rounded-xl transition">Guardar trabajador</button>
 </form>
+</section>
+
+<!-- Resumen General del Período -->
+<section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+<div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5">
+<div class="text-[11px] text-slate-500">Total Salarios (USD)</div>
+<div id="sum-usd-base" class="text-base font-mono font-bold text-slate-900 mt-0.5">$ 0,00</div>
 </div>
-<div class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-<div class="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2"><select id="filter-clients-company" onchange="renderClientsTable()" class="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-800"></select><input type="text" id="filter-clients-search" oninput="renderClientsTable()" placeholder="Buscar por nombre, cédula o cargo..." class="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs w-64" /></div>
-<div class="overflow-x-auto"><table class="w-full text-left border-collapse text-xs"><thead class="bg-slate-100 text-slate-700 border-b border-slate-200"><tr><th class="py-2.5 px-3">Empresa</th><th class="py-2.5 px-3">Trabajador / Cédula</th><th class="py-2.5 px-3">Cargo</th><th class="py-2.5 px-3">Frecuencia</th><th class="py-2.5 px-3 text-right">Salario Base</th><th class="py-2.5 px-3 text-right">Bono No Sal.</th><th class="py-2.5 px-3 text-center">Acciones</th></tr></thead><tbody id="tbody-clients" class="divide-y divide-slate-100"></tbody></table></div>
+<div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5">
+<div class="text-[11px] text-slate-500">Total Bonos No Sal. (USD)</div>
+<div id="sum-usd-bono" class="text-base font-mono font-bold text-slate-900 mt-0.5">$ 0,00</div>
 </div>
+<div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5">
+<div class="text-[11px] text-slate-500">Total Asignaciones (Bs.)</div>
+<div id="sum-bs-gross" class="text-base font-mono font-bold text-blue-700 mt-0.5">Bs. 0,00</div>
+</div>
+<div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5">
+<div class="text-[11px] text-slate-500">Neto a Pagar (Bs.)</div>
+<div id="sum-bs-net" class="text-base font-mono font-bold text-emerald-700 mt-0.5">Bs. 0,00</div>
+</div>
+</section>
+
+<!-- Tabla de Cálculo por Trabajador -->
+<section class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse text-xs">
+<thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
+<tr>
+<th class="py-2.5 px-3 font-semibold">Trabajador / Cargo</th>
+<th class="py-2.5 px-2.5 font-semibold text-right">Base (Ref)</th>
+<th class="py-2.5 px-2.5 font-semibold text-right">Bono No Sal.</th>
+<th class="py-2.5 px-2.5 font-semibold text-center" title="Días festivos laborados">Festivos</th>
+<th class="py-2.5 px-2.5 font-semibold text-center" title="Días de falta">Faltas</th>
+<th class="py-2.5 px-2.5 font-semibold text-right" title="Préstamos / adelantos en Bs.">Préstamos (Bs)</th>
+<th class="py-2.5 px-2.5 font-semibold text-right">Sal. Diario (Bs)</th>
+<th class="py-2.5 px-2.5 font-semibold text-right">Neto (Bs.)</th>
+<th class="py-2.5 px-3 font-semibold text-center">Recibo</th>
+</tr>
+</thead>
+<tbody id="nom-tbody" class="divide-y divide-slate-100"></tbody>
+</table>
+</div>
+</section>
+
+<!-- Modal / Panel de Recibo Individual -->
+<section id="nom-receipt-box" class="hidden bg-amber-50/60 border border-amber-200 rounded-2xl p-4 space-y-3">
+<div class="flex items-center justify-between border-b border-amber-200 pb-2">
+<h4 id="rec-title" class="text-sm font-bold text-slate-900">Recibo de Pago</h4>
+<button type="button" onclick="document.getElementById('nom-receipt-box').classList.add('hidden')" class="text-xs text-slate-600 hover:text-slate-900 px-2 py-1 rounded-lg bg-white border border-slate-200">Cerrar</button>
+</div>
+<div id="rec-body" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono text-slate-800"></div>
+</section>
+
 </main>
 </div>
 </div>
+
 <script src="js/core.js"></script>
-<script src="js/nomina.js"></script>
+<script src="js/nav.js"></script>
 <script>
-function parseCsvRows(text){const lines=String(text||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);if(lines.length<2)return[];const sep=lines[0].includes(';')?';':(lines[0].includes('\t')?'\t':','),headers=lines[0].split(sep).map(h=>h.trim().toLowerCase().replace(/^["']|["']$/g,'')),col=n=>headers.indexOf(n),res=[];for(let i=1;i<lines.length;i++){const c=lines[i].split(sep).map(x=>x.trim().replace(/^["']|["']$/g,''));if(!c.some(Boolean))continue;const rif=normRif(c[col('rif_empresa')]??c[0]??''),cedula=c[col('cedula')]??c[1]??'',name=c[col('nombres_apellidos')]??c[2]??'';if(!cedula&&!name)continue;res.push({id:`wrk_${Date.now()}_${i}_${Math.random().toString(36).slice(2,6)}`,rif,companyName:resolveCompanyName(rif,c[col('empresa')]||''),cedula,name,cargo:c[col('cargo')]??c[3]??'Empleado',fechaIngreso:c[col('fecha_ingreso')]??c[4]??'',frecuencia:c[col('frecuencia_pago')]??c[5]??'Quincenal',moneda:(c[col('moneda_referencia')]??c[6]??'USD').toUpperCase().includes('BS')?'Bs':'USD',salarioBase:pNum(c[col('salario_base')]??c[7]??0),bonoNoSalarial:pNum(c[col('bono_no_salarial')]??c[8]??0),estatus:c[col('estatus')]??c[9]??'Activo'});}return res;}
-async function importWorkersCsv(e){const f=e.target?.files?.[0];if(!f)return;const parsed=parseCsvRows(await f.text());if(!parsed.length){document.getElementById('csv-feedback').textContent='No se detectaron registros válidos en el CSV.';return;}parsed.forEach(item=>{const idx=nomWorkers.findIndex(w=>normRif(w.rif)===item.rif&&w.cedula===item.cedula);if(idx!==-1)nomWorkers[idx]={...nomWorkers[idx],...item,id:nomWorkers[idx].id};else nomWorkers.push(item);});persistNomina();fillCompanySelect('filter-clients-company',true);renderClientsTable();document.getElementById('csv-feedback').textContent=`✅ Se importaron/actualizaron ${parsed.length} trabajadores desde "${f.name}".`;e.target.value='';}
-function downloadCsvTemplate(){const csv='\uFEFFrif_empresa;cedula;nombres_apellidos;cargo;fecha_ingreso;frecuencia_pago;moneda_referencia;salario_base;bono_no_salarial;estatus\nJ-50755840-1;V-20.282.976;Barreto Camacho, Luis Jose;Gerente de Tienda;2025-12-12;Quincenal;USD;212.00;40.00;Activo\n',a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));a.download='plantilla_nomina_trabajadores.csv';a.click();}
-function saveWorkerForm(e){e.preventDefault();const editId=document.getElementById('edit-worker-id').value,rif=normRif(document.getElementById('fw-rif').value),compInput=document.getElementById('fw-company').value.trim(),data={id:editId||`wrk_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,rif,companyName:resolveCompanyName(rif,compInput),cedula:document.getElementById('fw-cedula').value.trim(),name:document.getElementById('fw-name').value.trim(),cargo:document.getElementById('fw-cargo').value.trim(),fechaIngreso:document.getElementById('fw-ingreso').value,frecuencia:document.getElementById('fw-freq').value,moneda:document.getElementById('fw-moneda').value,salarioBase:pNum(document.getElementById('fw-base').value),bonoNoSalarial:pNum(document.getElementById('fw-bono').value),estatus:'Activo'};if(compInput)nomWorkers.forEach(w=>{if(normRif(w.rif)===rif)w.companyName=compInput;});nomWorkers=editId?nomWorkers.map(w=>w.id===editId?data:w):[...nomWorkers,data];persistNomina();fillCompanySelect('filter-clients-company',true);resetWorkerForm();renderClientsTable();}
-function editWorker(id){const w=nomWorkers.find(x=>x.id===id);if(!w)return;document.getElementById('edit-worker-id').value=w.id;document.getElementById('fw-rif').value=w.rif;document.getElementById('fw-company').value=w.companyName;document.getElementById('fw-cedula').value=w.cedula;document.getElementById('fw-name').value=w.name;document.getElementById('fw-cargo').value=w.cargo;document.getElementById('fw-ingreso').value=w.fechaIngreso||'';document.getElementById('fw-freq').value=w.frecuencia||'Quincenal';document.getElementById('fw-moneda').value=w.moneda||'USD';document.getElementById('fw-base').value=w.salarioBase;document.getElementById('fw-bono').value=w.bonoNoSalarial;}
-function deleteWorker(id){if(!confirm('¿Eliminar este trabajador?'))return;nomWorkers=nomWorkers.filter(w=>w.id!==id);persistNomina();fillCompanySelect('filter-clients-company',true);renderClientsTable();}
-function resetWorkerForm(){document.getElementById('edit-worker-id').value='';['fw-cedula','fw-name','fw-cargo','fw-ingreso','fw-base'].forEach(id=>document.getElementById(id).value='');document.getElementById('fw-bono').value='0';}
-function renderClientsTable(){const comp=document.getElementById('filter-clients-company').value,q=document.getElementById('filter-clients-search').value.trim().toLowerCase(),rows=nomWorkers.filter(w=>{if(comp&&normRif(w.rif)!==comp)return false;if(q&&!`${w.name} ${w.cedula} ${w.cargo} ${w.companyName} ${w.rif}`.toLowerCase().includes(q))return false;return true;});document.getElementById('tbody-clients').innerHTML=rows.map(w=>`<tr class="hover:bg-slate-50"><td class="py-2.5 px-3"><div class="font-semibold text-slate-800">${w.companyName}</div><div class="text-[11px] font-mono text-slate-500">${w.rif}</div></td><td class="py-2.5 px-3"><div class="font-medium text-slate-900">${w.name}</div><div class="text-[11px] font-mono text-slate-500">${w.cedula}</div></td><td class="py-2.5 px-3 text-slate-700">${w.cargo}</td><td class="py-2.5 px-3 text-slate-600">${w.frecuencia}</td><td class="py-2.5 px-3 text-right font-mono">${w.moneda==='USD'?'$ ':'Bs. '}${fBs(w.salarioBase)}</td><td class="py-2.5 px-3 text-right font-mono">${w.moneda==='USD'?'$ ':'Bs. '}${fBs(w.bonoNoSalarial)}</td><td class="py-2.5 px-3 text-center space-x-1"><button type="button" onclick="editWorker('${w.id}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px]">Editar</button><button type="button" onclick="deleteWorker('${w.id}')" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-[11px]">Borrar</button></td></tr>`).join('')||`<tr><td colspan="7" class="py-8 text-center text-slate-400">No hay trabajadores registrados todavía.</td></tr>`;}
-initNominaCore({tab:'clientes',title:'1. Clientes y Trabajadores',subtitle:'Directorio de empresas patronales, alta de trabajadores y carga masiva CSV'}).then(()=>{fillCompanySelect('filter-clients-company',true);renderClientsTable();});
+const STORAGE_WORKERS_KEY='lc_nomina_workers_v1';
+const STORAGE_BCV_KEY='lc_nomina_bcv_v1';
+let workers=[];
+let adjustments={}; // { [id]: { holidays: 0, absences: 0, loanBs: 0 } }
+
+function parseNum(v){
+  const s=String(v??'').trim().replace(/\s+/g,'');
+  if(!s)return 0;
+  if(s.includes(',')&&s.includes('.'))return Number(s.replace(/\./g,'').replace(',','.'))||0;
+  if(s.includes(','))return Number(s.replace(',','.'))||0;
+  return Number(s)||0;
+}
+function fmtBs(n){
+  const v=Number.isFinite(n)?n:0;
+  const [i,d]=Math.abs(v).toFixed(2).split('.');
+  return`${v<0?'-':''}${i.replace(/\B(?=(\d{3})+(?!\d))/g,'.')},${d}`;
+}
+function fmtUsd(n){
+  return`$ ${fmtBs(n)}`;
+}
+function normalizeRif(r){
+  const clean=String(r||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const m=clean.match(/^([JVGECP])(\d{7,9})(\d)$/);
+  return m?`${m[1]}-${m[2]}-${m[3]}`:(String(r||'').trim().toUpperCase()||'S/N');
+}
+function saveWorkers(){
+  localStorage.setItem(STORAGE_WORKERS_KEY,JSON.stringify(workers));
+  if(typeof saveData==='function'){try{saveData();}catch(_){}}
+}
+function handleBcvChange(val){
+  const n=parseNum(val);
+  if(n>0)localStorage.setItem(STORAGE_BCV_KEY,String(n));
+  renderPayrollTable();
+}
+function getBcvRate(){
+  const n=parseNum(document.getElementById('nom-bcv-rate')?.value);
+  return n>0?n:1;
+}
+function getPeriodDays(type){
+  if(type==='Semanal')return 7;
+  if(type==='Mensual')return 30;
+  return 15;
+}
+
+function parseCsvText(text){
+  const lines=String(text||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  if(lines.length<2)return[];
+  const sep=lines[0].includes(';')?';':(lines[0].includes('\t')?'\t':',');
+  const rawHeaders=lines[0].split(sep).map(h=>h.trim().toLowerCase().replace(/^["']|["']$/g,''));
+  const idx=name=>rawHeaders.indexOf(name);
+  const out=[];
+  for(let i=1;i<lines.length;i++){
+    const cols=lines[i].split(sep).map(c=>c.trim().replace(/^["']|["']$/g,''));
+    if(!cols.some(Boolean))continue;
+    const cedula=cols[idx('cedula')]||cols[1]||'';
+    const name=cols[idx('nombres_apellidos')]||cols[2]||'';
+    if(!cedula&&!name)continue;
+    out.push({
+      id:`w_${Date.now()}_${i}_${Math.random().toString(36).slice(2,6)}`,
+      rifEmpresa:normalizeRif(cols[idx('rif_empresa')]||cols[0]||''),
+      cedula,
+      name,
+      cargo:cols[idx('cargo')]||cols[3]||'Empleado',
+      fechaIngreso:cols[idx('fecha_ingreso')]||cols[4]||'',
+      frecuenciaPago:cols[idx('frecuencia_pago')]||cols[5]||'Quincenal',
+      moneda:(cols[idx('moneda_referencia')]||cols[6]||'USD').toUpperCase().includes('BS')?'Bs':'USD',
+      salarioBase:parseNum(cols[idx('salario_base')]??cols[7]??0),
+      bonoNoSalarial:parseNum(cols[idx('bono_no_salarial')]??cols[8]??0),
+      estatus:cols[idx('estatus')]||cols[9]||'Activo'
+    });
+  }
+  return out;
+}
+
+async function handleCsvUpload(e){
+  const file=e.target?.files?.[0];
+  const st=document.getElementById('nom-csv-status');
+  if(!file)return;
+  try{
+    const txt=await file.text();
+    const parsed=parseCsvText(txt);
+    if(!parsed.length){
+      if(st)st.textContent='No se encontraron filas válidas en el CSV.';
+      return;
+    }
+    workers=parsed;
+    saveWorkers();
+    if(st)st.textContent=`Cargados ${parsed.length} trabajadores desde "${file.name}".`;
+    renderPayrollTable();
+  }catch(err){
+    if(st)st.textContent=`Error leyendo CSV: ${err?.message||'formato inválido'}`;
+  }
+  e.target.value='';
+}
+
+function addOrUpdateWorker(e){
+  e.preventDefault();
+  const w={
+    id:`w_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
+    rifEmpresa:normalizeRif(document.getElementById('w-rif').value),
+    cedula:document.getElementById('w-cedula').value.trim(),
+    name:document.getElementById('w-name').value.trim(),
+    cargo:document.getElementById('w-cargo').value.trim()||'Empleado',
+    fechaIngreso:'',
+    frecuenciaPago:document.getElementById('nom-period-type').value,
+    moneda:document.getElementById('w-moneda').value,
+    salarioBase:parseNum(document.getElementById('w-base').value),
+    bonoNoSalarial:parseNum(document.getElementById('w-bono').value),
+    estatus:'Activo'
+  };
+  workers.push(w);
+  saveWorkers();
+  document.getElementById('w-cedula').value='';
+  document.getElementById('w-name').value='';
+  document.getElementById('w-base').value='';
+  document.getElementById('w-bono').value='0';
+  renderPayrollTable();
+}
+
+function updateAdj(id,field,val){
+  if(!adjustments[id])adjustments[id]={holidays:0,absences:0,loanBs:0};
+  adjustments[id][field]=Math.max(0,parseNum(val));
+  renderPayrollTable();
+}
+
+function calcWorkerRow(w,bcv,periodDays){
+  const adj=adjustments[w.id]||{holidays:0,absences:0,loanBs:0};
+  const baseUsd=w.moneda==='USD'?w.salarioBase:(w.salarioBase/bcv);
+  const bonoUsd=w.moneda==='USD'?w.bonoNoSalarial:(w.bonoNoSalarial/bcv);
+  const baseBs=w.moneda==='USD'?(w.salarioBase*bcv):w.salarioBase;
+  const bonoBs=w.moneda==='USD'?(w.bonoNoSalarial*bcv):w.bonoNoSalarial;
+
+  const dailySalaryBs=baseBs/periodDays;
+  const holidayPayBs=dailySalaryBs*adj.holidays;
+  const absenceDeductionBs=dailySalaryBs*adj.absences;
+  const grossBs=baseBs+bonoBs+holidayPayBs;
+  const netBs=grossBs-absenceDeductionBs-adj.loanBs;
+
+  return{baseUsd,bonoUsd,baseBs,bonoBs,dailySalaryBs,holidayPayBs,absenceDeductionBs,loanBs:adj.loanBs,holidays:adj.holidays,absences:adj.absences,grossBs,netBs};
+}
+
+function openReceipt(id){
+  const w=workers.find(x=>x.id===id);
+  if(!w)return;
+  const bcv=getBcvRate();
+  const periodType=document.getElementById('nom-period-type').value;
+  const periodLabel=document.getElementById('nom-period-label').value;
+  const c=calcWorkerRow(w,bcv,getPeriodDays(periodType));
+  document.getElementById('rec-title').textContent=`Recibo de Pago · ${w.name} (${w.cedula})`;
+  document.getElementById('rec-body').innerHTML=`
+    <div>Empresa RIF: <b>${w.rifEmpresa}</b></div>
+    <div>Cargo: <b>${w.cargo}</b></div>
+    <div>Período: <b>${periodLabel} (${periodType})</b></div>
+    <div>Tasa BCV: <b>Bs. ${fmtBs(bcv)}</b></div>
+    <div>Salario Base Período: <b>Bs. ${fmtBs(c.baseBs)}</b> ($ ${fmtBs(c.baseUsd)})</div>
+    <div>Salario Diario: <b>Bs. ${fmtBs(c.dailySalaryBs)}</b></div>
+    <div>Bono No Salarial: <b>Bs. ${fmtBs(c.bonoBs)}</b> ($ ${fmtBs(c.bonoUsd)})</div>
+    <div>Recargo Festivos (${c.holidays}d): <b>+ Bs. ${fmtBs(c.holidayPayBs)}</b></div>
+    <div>Deducción Faltas (${c.absences}d): <b>- Bs. ${fmtBs(c.absenceDeductionBs)}</b></div>
+    <div>Préstamos / Adelantos: <b>- Bs. ${fmtBs(c.loanBs)}</b></div>
+    <div class="col-span-1 sm:col-span-2 pt-2 border-t border-amber-200 text-sm text-emerald-800">NETO A COBRAR: <b>Bs. ${fmtBs(c.netBs)}</b></div>
+  `;
+  document.getElementById('nom-receipt-box').classList.remove('hidden');
+}
+
+function renderPayrollTable(){
+  const rifFilter=String(document.getElementById('nom-rif-filter')?.value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const periodType=document.getElementById('nom-period-type').value;
+  const periodDays=getPeriodDays(periodType);
+  const bcv=getBcvRate();
+
+  const filtered=workers.filter(w=>{
+    if(!rifFilter)return true;
+    return String(w.rifEmpresa||'').toUpperCase().replace(/[^A-Z0-9]/g,'').includes(rifFilter);
+  });
+
+  document.getElementById('nom-worker-count').textContent=`${filtered.length} trabajadores`;
+
+  let sumUsdBase=0,sumUsdBono=0,sumBsGross=0,sumBsNet=0;
+  const tbody=document.getElementById('nom-tbody');
+
+  tbody.innerHTML=filtered.map(w=>{
+    const c=calcWorkerRow(w,bcv,periodDays);
+    sumUsdBase+=c.baseUsd;
+    sumUsdBono+=c.bonoUsd;
+    sumBsGross+=c.grossBs;
+    sumBsNet+=c.netBs;
+    const refLabel=w.moneda==='USD'?`$ ${fmtBs(w.salarioBase)}`:`Bs. ${fmtBs(w.salarioBase)}`;
+    const bonoLabel=w.moneda==='USD'?`$ ${fmtBs(w.bonoNoSalarial)}`:`Bs. ${fmtBs(w.bonoNoSalarial)}`;
+    return`
+      <tr class="hover:bg-slate-50">
+        <td class="py-2.5 px-3">
+          <div class="font-semibold text-slate-900">${w.name}</div>
+          <div class="text-[11px] text-slate-500 font-mono">${w.cedula} · ${w.cargo} · ${w.rifEmpresa}</div>
+        </td>
+        <td class="py-2.5 px-2.5 text-right font-mono">${refLabel}</td>
+        <td class="py-2.5 px-2.5 text-right font-mono">${bonoLabel}</td>
+        <td class="py-2.5 px-2.5 text-center"><input type="number" min="0" step="1" value="${c.holidays}" onchange="updateAdj('${w.id}','holidays',this.value)" class="w-14 bg-white border border-slate-300 rounded-lg px-1.5 py-1 text-center font-mono text-xs" /></td>
+        <td class="py-2.5 px-2.5 text-center"><input type="number" min="0" step="0.5" value="${c.absences}" onchange="updateAdj('${w.id}','absences',this.value)" class="w-14 bg-white border border-slate-300 rounded-lg px-1.5 py-1 text-center font-mono text-xs" /></td>
+        <td class="py-2.5 px-2.5 text-right"><input type="text" value="${c.loanBs?fmtBs(c.loanBs):'0,00'}" onchange="updateAdj('${w.id}','loanBs',this.value)" class="w-24 bg-white border border-slate-300 rounded-lg px-2 py-1 text-right font-mono text-xs" /></td>
+        <td class="py-2.5 px-2.5 text-right font-mono text-slate-600">Bs. ${fmtBs(c.dailySalaryBs)}</td>
+        <td class="py-2.5 px-2.5 text-right font-mono font-bold text-emerald-700">Bs. ${fmtBs(c.netBs)}</td>
+        <td class="py-2.5 px-3 text-center"><button type="button" onclick="openReceipt('${w.id}')" class="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-lg text-[11px] font-medium transition">Ver</button></td>
+      </tr>
+    `;
+  }).join('')||`<tr><td colspan="9" class="py-8 text-center text-slate-400">Importa un archivo CSV o agrega trabajadores para calcular la nómina.</td></tr>`;
+
+  document.getElementById('sum-usd-base').textContent=fmtUsd(sumUsdBase);
+  document.getElementById('sum-usd-bono').textContent=fmtUsd(sumUsdBono);
+  document.getElementById('sum-bs-gross').textContent=`Bs. ${fmtBs(sumBsGross)}`;
+  document.getElementById('sum-bs-net').textContent=`Bs. ${fmtBs(sumBsNet)}`;
+}
+
+function loadSampleWorkers(){
+  const sampleCsv=`rif_empresa;cedula;nombres_apellidos;cargo;fecha_ingreso;frecuencia_pago;moneda_referencia;salario_base;bono_no_salarial;estatus
+J-50755840-1;V-20.282.976;Barreto Camacho, Luis Jose;Gerente de Tienda;2025-12-12;Quincenal;USD;212.00;40.00;Activo
+J-50755840-1;V-13.741.535;Nuñez Beltran, Sergio Tulio;Vendedor;2025-12-12;Quincenal;USD;128.00;40.00;Activo
+J-50755840-1;V-31.424.053;Naranjo Graterol, Adrian Moises;Despachador;2026-01-19;Quincenal;USD;156.00;40.00;Activo
+J-50755840-1;V-20.845.832;Serrada Torres, Maria Eugenia;Coordinadora de Despacho;2025-12-12;Quincenal;USD;156.00;40.00;Activo
+J-50755840-1;V-26.353.677;Ramos Quiroz, Luis Jose;Vendedor;2026-01-19;Quincenal;USD;128.00;40.00;Activo`;
+  workers=parseCsvText(sampleCsv);
+  saveWorkers();
+  document.getElementById('nom-rif-filter').value='J-50755840-1';
+  document.getElementById('nom-csv-status').textContent=`Cargados ${workers.length} trabajadores de ejemplo para J-50755840-1.`;
+  renderPayrollTable();
+}
+
+function clearAllPayrollData(){
+  if(!confirm('¿Borrar todos los trabajadores y ajustes cargados en nómina?'))return;
+  workers=[];
+  adjustments={};
+  localStorage.removeItem(STORAGE_WORKERS_KEY);
+  renderPayrollTable();
+}
+
+(function init(){
+  try{
+    const savedW=JSON.parse(localStorage.getItem(STORAGE_WORKERS_KEY)||'[]');
+    if(Array.isArray(savedW))workers=savedW;
+    const savedBcv=localStorage.getItem(STORAGE_BCV_KEY);
+    if(savedBcv&&parseNum(savedBcv)>0){
+      document.getElementById('nom-bcv-rate').value=fmtBs(parseNum(savedBcv));
+    }
+  }catch(_){}
+  if(typeof renderShell==='function'){
+    try{renderShell({pageId:'nomina',title:'Módulo de Nómina',subtitle:'Carga CSV, tasa BCV, cálculo por período y recibos'});}catch(_){}
+  }
+  renderPayrollTable();
+})();
 </script>
 </body>
 </html>
