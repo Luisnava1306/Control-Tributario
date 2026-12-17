@@ -16,7 +16,10 @@ async function extractTextFromPdfFile(file){
   const doc=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer()),useWorkerFetch:false,isEvalSupported:false}).promise,pages=[];
   for(let p=1;p<=doc.numPages;p++){
     const pg=await doc.getPage(p),ct=await pg.getTextContent({includeMarkedContent:true});
-    const pt=ct.items.map(i=>typeof i.str==='string'?i.str:'').filter(Boolean).join(' ');
+    const items=ct.items.filter(i=>typeof i.str==='string'&&i.str.trim());
+    // Sort top-to-bottom, left-to-right so tables/headers stay together
+    items.sort((a,b)=>{const ay=a.transform?.[5]||0,by=b.transform?.[5]||0;if(Math.abs(ay-by)>4)return by-ay;return(a.transform?.[4]||0)-(b.transform?.[4]||0);});
+    const pt=items.map(i=>i.str.trim()).join(' ');
     if(pt.trim())pages.push(pt);
     else{try{const op=await pg.getOperatorList();const fb=(op.fnArray||[]).map((_,idx)=>(op.argsArray?.[idx]||[]).filter(a=>typeof a==='string'&&a.length>1).join(' ')).join(' ');if(fb.trim())pages.push(fb);}catch{}}
   }
@@ -115,9 +118,11 @@ async function processUploadedPdfFile(file){
     const tx=await extractTextFromPdfFile(file);
     if(!tx||tx.length<4){setPdfStatus(`"${file.name}" no contiene texto extraíble (posible PDF escaneado/imagen).`,true);return setPdfNotes(['Completa los campos manualmente desde el documento']);}
     const p=parsePdfObligationFields(tx,file.name||'');
-    if(p.rif){$('ob-rif').value=p.rif;autofillByRif(p.rif);}
-    if(p.clientName&&!$('ob-client').value.trim()){$('ob-client').value=p.clientName;autofillByName(p.clientName);}
+    if(p.rif){$('ob-rif').value=p.rif;try{autofillByRif(p.rif);}catch(err){console.warn(err);}}
+    if(p.clientName&&!$('ob-client').value.trim()){$('ob-client').value=p.clientName;try{autofillByName(p.clientName);}catch(err){console.warn(err);}}
     if(p.concepts.length>1){extractedPdfConcepts=p.concepts;$('pdf-concept-select').innerHTML=p.concepts.map((c,i)=>`<option value="${i}">${escapeHtmlText(c.label)}</option>`).join('');$('pdf-concepts-box').classList.remove('hidden');const ke=$('ob-keep-client');if(ke&&!ke.checked){ke.checked=true;handleKeepClientToggle();}applySelectedPdfConcept(0);}else applyFields(p);
+    const dbg=[];if(!p.rif)dbg.push('RIF');if(!p.clientName)dbg.push('Razón social');if(!p.amountStr)dbg.push('Monto');if(!p.dueDateIso)dbg.push('Vencimiento');
+    if(dbg.length>=2){p.notes.push(`Vista previa texto (${tx.length} car.): "${tx.slice(0,180)}${tx.length>180?'...':''}"`);}
     setPdfStatus(`Datos extraídos de "${file.name}". Revisa y guarda.`);setPdfNotes(p.notes);
   }catch(err){console.error(err);setPdfStatus(`No se pudo leer "${file.name}": ${err?.message||'error'}.`,true);}
 }
