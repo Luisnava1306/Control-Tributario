@@ -12,8 +12,14 @@ async function handlePdfDrop(e){e.preventDefault();handlePdfDragLeave(e);const f
 async function handlePdfFileInput(e){const f=e.target?.files?.[0];if(f)await processUploadedPdfFile(f);e.target.value='';}
 async function extractTextFromPdfFile(file){
   if(!window.pdfjsLib)throw new Error('No cargó pdfjsLib en el navegador.');
-  const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer(),disableWorker:true}).promise,pages=[];
-  for(let p=1;p<=doc.numPages;p++){const ct=await (await doc.getPage(p)).getTextContent();pages.push(ct.items.map(i=>i.str||'').filter(Boolean).join(' '));}
+  if(pdfjsLib.GlobalWorkerOptions&&!pdfjsLib.GlobalWorkerOptions.workerSrc){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';}
+  const doc=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer()),useWorkerFetch:false,isEvalSupported:false}).promise,pages=[];
+  for(let p=1;p<=doc.numPages;p++){
+    const pg=await doc.getPage(p),ct=await pg.getTextContent({includeMarkedContent:true});
+    const pt=ct.items.map(i=>typeof i.str==='string'?i.str:'').filter(Boolean).join(' ');
+    if(pt.trim())pages.push(pt);
+    else{try{const op=await pg.getOperatorList();const fb=(op.fnArray||[]).map((_,idx)=>(op.argsArray?.[idx]||[]).filter(a=>typeof a==='string'&&a.length>1).join(' ')).join(' ');if(fb.trim())pages.push(fb);}catch{}}
+  }
   return normTxt(pages.join(' '));
 }
 function normAmt(raw){const c=String(raw||'').replace(/[^\d.,]/g,'').trim();if(!c)return'';const dm=c.match(/^(.*?)[.,](\d{2})$/);if(dm){const ic=dm[1].replace(/\D/g,'').replace(/^0+(?=\d)/,'')||'0';return`${ic.replace(/\B(?=(\d{3})+(?!\d))/g,'.')},${dm[2]}`;}const od=c.replace(/\D/g,'');if(!od)return'';return`${(od.replace(/^0+(?=\d)/,'')||'0').replace(/\B(?=(\d{3})+(?!\d))/g,'.')},00`;}
@@ -107,7 +113,7 @@ async function processUploadedPdfFile(file){
   try{
     setPdfStatus(`Leyendo "${file.name}"...`);setPdfNotes([]);clearPdfConceptsSelector();
     const tx=await extractTextFromPdfFile(file);
-    if(!tx||tx.length<15){setPdfStatus(`"${file.name}" no contiene texto seleccionable (posible escaneo).`,true);return setPdfNotes(['Completa los campos manualmente desde el documento']);}
+    if(!tx||tx.length<4){setPdfStatus(`"${file.name}" no contiene texto extraíble (posible PDF escaneado/imagen).`,true);return setPdfNotes(['Completa los campos manualmente desde el documento']);}
     const p=parsePdfObligationFields(tx,file.name||'');
     if(p.rif){$('ob-rif').value=p.rif;autofillByRif(p.rif);}
     if(p.clientName&&!$('ob-client').value.trim()){$('ob-client').value=p.clientName;autofillByName(p.clientName);}
