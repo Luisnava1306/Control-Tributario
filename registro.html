@@ -14,16 +14,35 @@ function isOnlyImagePlaceholder(t){
   const s=normTxt(t).replace(/img_p\d+_\d+/gi,'').replace(/[\W_]+/g,'');
   return s.length<20;
 }
+function enhanceCanvasForOcr(cv){
+  const ctx=cv.getContext('2d'),img=ctx.getImageData(0,0,cv.width,cv.height),d=img.data;
+  for(let i=0;i<d.length;i+=4){
+    const g=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+    const v=g>175?255:(g<85?0:Math.min(255,Math.max(0,(g-128)*2.1+128)));
+    d[i]=d[i+1]=d[i+2]=v;
+  }
+  ctx.putImageData(img,0,0);
+}
+function cleanOcrNoise(s){
+  return String(s||'')
+    .replace(/CONTRIBUY\s+ENTE/gi,'CONTRIBUYENTE')
+    .replace(/VENCIMIENT\s+O/gi,'VENCIMIENTO')
+    .replace(/DECLARACI[OÓ]N\s+DEL\s+IMPUEST\s+O/gi,'DECLARACION DEL IMPUESTO')
+    .replace(/VALOR\s+AGREGAD\s+O/gi,'VALOR AGREGADO')
+    .replace(/PROTECCI[OÓ]N\s+DE\s+LAS\s+PENSIONE\s+S/gi,'PROTECCION DE LAS PENSIONES')
+    .replace(/R\.\s*I\.\s*F(?!\.)/gi,'R.I.F.');
+}
 async function ocrPdfDoc(doc){
   if(!window.Tesseract)throw new Error('No cargó Tesseract.js para leer PDF en imagen.');
   const pages=[];
   for(let p=1;p<=doc.numPages;p++){
     setPdfStatus(`PDF en imagen detectado. Aplicando OCR (pág. ${p}/${doc.numPages})...`);
-    const pg=await doc.getPage(p),vp=pg.getViewport({scale:2.0}),cv=document.createElement('canvas');
+    const pg=await doc.getPage(p),vp=pg.getViewport({scale:2.5}),cv=document.createElement('canvas');
     cv.width=vp.width;cv.height=vp.height;
     await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+    enhanceCanvasForOcr(cv);
     const res=await Tesseract.recognize(cv,'spa');
-    if(res?.data?.text)pages.push(res.data.text);
+    if(res?.data?.text)pages.push(cleanOcrNoise(res.data.text));
   }
   return normTxt(pages.join(' '));
 }
@@ -51,7 +70,16 @@ function numToVe(n){const s=Number.isFinite(n)?n:0,[i,d]=Math.abs(s).toFixed(2).
 function toIsoDate(ds){const r=String(ds||'').replace(/\s+/g,'').trim(),m4=r.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/),m2=r.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2})$/);return m4?`${m4[3]}-${m4[2].padStart(2,'0')}-${m4[1].padStart(2,'0')}`:m2?`20${m2[3]}-${m2[2].padStart(2,'0')}-${m2[1].padStart(2,'0')}`:'';}
 function mName(mm){const k=String(mm||'').padStart(2,'0');return(typeof MONTH_NAMES_ES!=='undefined'&&MONTH_NAMES_ES[k])||MONTHS_ES[Number(k)-1]||'';}
 const isIvss=(u,uf='')=>/INSTITUTO\s+VENEZOLANO\s+DE\s+LOS\s+SEGUROS\s+SOCIALES|SEGUROS\s+SOCIALES|SEGURO\s+SOCIAL|\bIVSS\b|\bS\.?S\.?O\.?\b|NRO\.?\s*EMPLEADOR|N°\s*EMPLEADOR|TOTALES\s+CARGOS\s+ACTUALES/.test(u)||/IVSS|SSO/.test(uf);
-const isF99019=u=>/\b99019\b|PROTECCI[OÓ]N\s+DE\s+LAS\s+PENSIONES|SALARIOS\s+Y\s+BONIFICACIONES\s+DE\s+CAR[AÁ]CTER\s+NO\s+SALARIAL/.test(u);
+const isF99019=u=>/\b99019\b|PROTECCI[OÓ]N\s+(?:DE\s+LAS|A\s+LAS)\s+PENSIONES|SALARIOS\s+Y\s+BONIFICACIONES\s+DE\s+CAR[AÁ]CTER\s+NO\s+SALARIAL/.test(u);
+const SENIAT_FORM_RULES=[
+  {re:/\b99019\b|PROTECCI[OÓ]N\s+(?:DE\s+LAS|A\s+LAS)\s+PENSIONES|302090100/,category:'Impuestos Nacionales (SENIAT)',taxType:'Contribución a las Pensiones'},
+  {re:/\b99030\b|VALOR\s+AGREGADO|301020321/,category:'Impuestos Nacionales (SENIAT)',taxType:'IVA - Impuesto al Valor Agregado'},
+  {re:/\b99044\b|ANTICIPO\s+ISLR/,category:'Impuestos Nacionales (SENIAT)',taxType:'Anticipo ISLR (quincenal)'},
+  {re:/\b99074\b|RETENCIONES\s+DE\s+ISLR|RISLR/,category:'Impuestos Nacionales (SENIAT)',taxType:'RISLR - Retenciones de ISLR'},
+  {re:/RETENCIONES\s+DE\s+IVA|RIVA/,category:'Impuestos Nacionales (SENIAT)',taxType:'RIVA - Retenciones de IVA'},
+  {re:/\bIGTF\b|GRANDES\s+TRANSACCIONES\s+FINANCIERAS/,category:'Impuestos Nacionales (SENIAT)',taxType:'IGTF - Impuesto a las Grandes Transacciones Financieras'},
+  {re:/DECLARACI[OÓ]N\s+DEFINITIVA.*ISLR|IMPUESTO\s+SOBRE\s+LA\s+RENTA/,category:'ISLR (Anual)',taxType:'ISLR - Declaración Definitiva Anual'}
+];
 function detectPeriodSnip(sn,fy='2026'){const ms=String(sn||'').match(/\b(\d{1,2})\s*[\/-]\s*(202[4-9]|2030)\b/);if(ms&&mName(ms[1]))return`${mName(ms[1])} ${ms[2]}`;const n=normalizeSearchText(sn),y=(String(sn||'').match(/\b(202[4-9]|2030)\b/)||[])[1]||fy,ml=(typeof ORDERED_MONTHS!=='undefined'&&Array.isArray(ORDERED_MONTHS))?ORDERED_MONTHS:MONTHS_ES;for(const m of ml)if(n.includes(normalizeSearchText(m)))return`${m} ${y}`;return'';}
 function detectPeriod(t,fn=''){
   const s=String(t||'');
@@ -63,17 +91,17 @@ function detectPeriod(t,fn=''){
 }
 function extractDueDate(t,iv=false){
   const s=String(t||'');
-  if(isF99019(s.toUpperCase())){
+  if(isF99019(s.toUpperCase())||/\b99030\b|PLANILLA\s+DE\s+PAGO/i.test(s)){
     const rm=s.match(/\b\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4}\s+\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4}\s+(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})\b/);
     if(rm)return toIsoDate(rm[1]);
     const all=Array.from(s.matchAll(/\b(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})\b/g)).map(m=>({iso:toIsoDate(m[1]),idx:m.index||0})).filter(x=>x.iso);
-    const da=s.search(/FECHA\s+(?:DE\s+)?VENCIMIENTO/i);
-    if(da!==-1){const near=all.filter(d=>Math.abs(d.idx-da)<=350).map(d=>d.iso);if(near.length)return near.length>=3?near[2]:near[near.length-1];}
+    const da=s.search(/FECHA\s*(?:DE\s*)?VENCIMIENTO/i);
+    if(da!==-1){const near=all.filter(d=>Math.abs(d.idx-da)<=380).map(d=>d.iso);if(near.length)return near.length>=3?near[2]:near[near.length-1];}
     if(all.length>=3)return all[2].iso;
   }
-  const sh=s.match(/DESDE[\s\S]{0,160}?FECHA\s*VENCIMIENTO([\s\S]{0,160})/i);
+  const sh=s.match(/DESDE[\s\S]{0,180}?FECHA\s*VENCIMIENTO([\s\S]{0,180})/i);
   if(sh){const da=Array.from(sh[1].matchAll(/\b(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})\b/g)).map(m=>toIsoDate(m[1])).filter(Boolean);if(da.length)return da.length>=3?da[2]:da[da.length-1];}
-  const m=s.match(/(?:FECHA\s*(?:DE\s+)?VENCIMIENTO|VENCIMIENTO|PAGUE\s+ANTES\s+DEL)[\s\S]{0,120}?(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})/i)||(iv&&s.match(/\b(\d{2}\/\d{2}\/\d{2,4})\b/));
+  const m=s.match(/(?:FECHA\s*(?:DE\s*)?VENCIMIENTO|VENCIMIENTO|PAGUE\s+ANTES\s+DEL)[\s\S]{0,120}?(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})/i)||(iv&&s.match(/\b(\d{2}\/\d{2}\/\d{2,4})\b/));
   return m?toIsoDate(m[1]):'';
 }
 function extractIvss(t,per,due){
@@ -87,7 +115,9 @@ function extractIvss(t,per,due){
   return{currentStr:cs,overdueStr:os,totalCombinedStr:ts,concepts};
 }
 function mapTax(u,dc='Impuestos Nacionales (SENIAT)'){
-  const r=[[isIvss(u),'Parafiscales','SSO / IVSS - Seguro Social Obligatorio'],[/RPVH|FAOV|BANAVIH|VIVIENDA\s+Y\s+H[AÁ]BITAT/.test(u),'Parafiscales','RPVH - Régimen Prestacional de Vivienda y Hábitat'],[/INCES/.test(u),'Parafiscales','INCES - Instituto Nacional de Capacitación y Educación Socialista'],[/CLAD|ANTI\s*DROGAS/.test(u),'Parafiscales','CLAD - Contribución Ley Anti Drogas'],[/FONACIT/.test(u),'Parafiscales','FONACIT - Fondo Nacional de Ciencia, Tecnología e Innovación'],[/\bISAE\b/.test(u),'Impuestos Municipales','ISAE - Impuesto Sobre Actividad Económica'],[/\bGAS\b/.test(u),'Impuestos Municipales','Servicio de Gas'],[/\bASEO\b/.test(u),'Impuestos Municipales','Servicio de Aseo'],[/PUBLICIDAD/.test(u),'Impuestos Municipales','Publicidad y Propaganda'],[/SOLVENCIA|\bTASA\b/.test(u),'Impuestos Municipales','Tasas Administrativas'],[/ANTICIPO|FORMA\s*99044/.test(u),'Impuestos Nacionales (SENIAT)','Anticipo ISLR (quincenal)'],[/RISLR|FORMA\s*99074/.test(u),'Impuestos Nacionales (SENIAT)','RISLR - Retenciones de ISLR'],[/RIVA|RETENCIONES\s+DE\s+IVA/.test(u),'Impuestos Nacionales (SENIAT)','RIVA - Retenciones de IVA'],[/IGTF/.test(u),'Impuestos Nacionales (SENIAT)','IGTF - Impuesto a las Grandes Transacciones Financieras'],[isF99019(u)||/PENSIONES|302090100/.test(u),'Impuestos Nacionales (SENIAT)','Contribución a las Pensiones'],[/\bIVA\b|VALOR\s+AGREGADO|FORMA\s*99030/.test(u),'Impuestos Nacionales (SENIAT)','IVA - Impuesto al Valor Agregado'],[/ISLR|IMPUESTO\s+SOBRE\s+LA\s+RENTA/.test(u),'ISLR (Anual)','ISLR - Declaración Definitiva Anual']].find(x=>x[0]);
+  const formHit=SENIAT_FORM_RULES.find(fr=>fr.re.test(u));
+  if(formHit)return{category:formHit.category,taxType:formHit.taxType};
+  const r=[[isIvss(u),'Parafiscales','SSO / IVSS - Seguro Social Obligatorio'],[/RPVH|FAOV|BANAVIH|VIVIENDA\s+Y\s+H[AÁ]BITAT/.test(u),'Parafiscales','RPVH - Régimen Prestacional de Vivienda y Hábitat'],[/INCES/.test(u),'Parafiscales','INCES - Instituto Nacional de Capacitación y Educación Socialista'],[/CLAD|ANTI\s*DROGAS/.test(u),'Parafiscales','CLAD - Contribución Ley Anti Drogas'],[/FONACIT/.test(u),'Parafiscales','FONACIT - Fondo Nacional de Ciencia, Tecnología e Innovación'],[/\bISAE\b/.test(u),'Impuestos Municipales','ISAE - Impuesto Sobre Actividad Económica'],[/\bGAS\b/.test(u),'Impuestos Municipales','Servicio de Gas'],[/\bASEO\b/.test(u),'Impuestos Municipales','Servicio de Aseo'],[/PUBLICIDAD/.test(u),'Impuestos Municipales','Publicidad y Propaganda'],[/SOLVENCIA|\bTASA\b/.test(u),'Impuestos Municipales','Tasas Administrativas'],[/\bIVA\b|VALOR\s+AGREGADO/.test(u),'Impuestos Nacionales (SENIAT)','IVA - Impuesto al Valor Agregado'],[/ISLR|IMPUESTO\s+SOBRE\s+LA\s+RENTA/.test(u),'ISLR (Anual)','ISLR - Declaración Definitiva Anual']].find(x=>x[0]);
   return r?{category:r[1],taxType:r[2]}:{category:dc,taxType:''};
 }
 function extractMuni(t,due){
@@ -106,12 +136,12 @@ function extractF99019Amt(ct){
 }
 function parsePdfObligationFields(t,fn=''){
   const ct=normTxt(t),u=ct.toUpperCase(),uf=String(fn||'').toUpperCase(),notes=[],is9=isF99019(u);
-  let rif='';const tr=u.match(/(?:DATOS\s+DEL\s+CONTRIBUYENTE|R\.?I\.?F\.?)([\s\S]{0,80}?)\b([JVGECP])-?(\d{7,9})-?(\d)\b|\b([JVGECP])(\d{8,10})\b/);
+  let rif='';const tr=u.match(/(?:DATOS\s+DEL\s+CONTRIBUYENTE|R\.?I\.?F\.?|N[°º]?\s*R\.?I\.?F\.?)([\s\S]{0,90}?)\b([JVGECP])-?(\d{7,9})-?(\d)\b|\b([JVGECP])(\d{8,10})\b/);
   if(tr)rif=tr[4]?`${tr[2]}${tr[3]}${tr[4]}`:`${tr[5]}${tr[6]}`;
   if(!rif)for(const m of Array.from(u.matchAll(/\b([JVGECP])-?(\d{7,9})-?(\d)\b|\b([JVGECP])(\d{8,10})\b/g))){const cand=m[3]?`${m[1]}${m[2]}${m[3]}`:`${m[4]}${m[5]}`;if(cand.replace(/\D/g,'')!=='200040769'){rif=cand;break;}}
-  const nm=ct.match(/NOMBRE\s+O\s+RAZ[OÓ]N\s+SOCIAL\s+(?:[A-Za-z]{1,4}\s+)?(?:[JVGECP]-?\d{7,10}-?\d?\s+)?([A-ZÁÉÍÓÚÑ0-9.,&\s-]+?)(?=\s+Juro\s+que|\s+Yo,|\s+Fecha:|$)/i)||ct.match(/(?:Nombre Contribuyente o Raz[oó]n Social|Nombre o raz[oó]n social|NOMBRE DEL CONTRIBUYENTE O RAZ[OÓ]N SOCIAL|Nombre del Empleador|IDENTIFICACI[OÓ]N DEL EMPLEADOR|NOMBRE O RAZON SOCIAL)\s*:?\s*\|?\s*(?:[A-Za-z]{1,4}\s+)?(?:[JVGECP]-?\d{7,10}-?\d?\s+)?([A-ZÁÉÍÓÚÑ0-9.,&\s-]+?)(?=\s+(?:Unidad de Adscripci|SEDEBAT|SEDEMAT|IMSEDEMAT|CONTRIBUYENTE ESPECIAL|Fecha:|C\.I\.|RIF:|N°\s*R\.?I\.?F\.?|N°\s*EMPLEADOR|N°\s*DECLARACI[OÓ]N|PER[IÍ]ODO|ESTADO:|N°\s*de\s*Trabajadores|Representante|FRANCISCO\s+JAVIER|\|))/i)||ct.match(/(?:^|[\s|])(?:[a-z]{1,4}\s+)?(?:[JVGECP]-?\d{7,10}-?\d?\s+)?([A-ZÁÉÍÓÚÑ0-9&.,\s-]{3,55}?(?:,\s*C\.?A\.?|\s+C\.?A\.?|\s+S\.?A\.?|\s+S\.?R\.?L\.?))(?=\s|\||$)/);
+  const nm=ct.match(/NOMBRE\s+O\s+RAZ[OÓ]N\s+SOCIAL\s+(?:[A-Za-z]{1,4}\s+)?(?:[JVGECP]-?\d{7,10}-?\d?\s+)?([A-ZÁÉÍÓÚÑ0-9.,&\s-]+?)(?=\s+Juro\s+que|\s+Yo,|\s+Fecha:|$)/i)||ct.match(/(?:Nombre Contribuyente o Raz[oó]n Social|Nombre o raz[oó]n social|NOMBRE DEL CONTRIBUYENTE O RAZ[OÓ]N SOCIAL|Nombre del Empleador|IDENTIFICACI[OÓ]N DEL EMPLEADOR|NOMBRE O RAZON SOCIAL)\s*:?\s*\|?\s*(?:[A-Za-z]{1,4}\s+)?(?:[JVGECP]-?\d{7,10}-?\d?\s+)?([A-ZÁÉÍÓÚÑ0-9.,&\s-]+?)(?=\s+(?:Unidad de Adscripci|GERENCIA\s+REGIONAL|SEDEBAT|SEDEMAT|IMSEDEMAT|CONTRIBUYENTE\s+ESPECIAL|CONTRIBUY\s*ENTE|Fecha:|C\.I\.|RIF:|N°\s*R\.?I\.?F\.?|N°\s*EMPLEADOR|N°\s*DECLARACI[OÓ]N|PER[IÍ]ODO|ESTADO:|N°\s*de\s*Trabajadores|Representante|FRANCISCO\s+JAVIER|\|))/i)||ct.match(/(?:^|[\s|])(?:[a-z]{1,4}\s+)?(?:[JVGECP]-?\d{7,10}-?\d?\s+)?([A-ZÁÉÍÓÚÑ0-9&.,\s-]{3,55}?(?:,\s*C\.?A\.?|\s+C\.?A\.?|\s+S\.?A\.?|\s+S\.?R\.?L\.?))(?=\s|\||$)/);
   let rawClient=nm?nm[1].replace(/\|/g,' ').replace(/\s+/g,' ').trim():'';
-  rawClient=rawClient.replace(/^(?:[a-z]{1,4}\s+)?[JVGECP]-?\d{7,10}-?\d?\s+/i,'').replace(/\s*,\s*C\s*\.\s*A\s*$/i,', C.A.').replace(/\s+C\s*\.\s*A\s*$/i,' C.A.').replace(/\s+S\s*\.\s*A\s*$/i,' S.A.').replace(/\s+S\s*\.\s*R\s*\.\s*L\s*$/i,' S.R.L.').trim();
+  rawClient=rawClient.replace(/^(?:[a-z]{1,4}\s+)?[JVGECP]-?\d{7,10}-?\d?\s+/i,'').replace(/^(?:CONTRIBUY\s*ENTE\s+(?:NO\s+)?ESPECIAL\s+)+/i,'').replace(/\s*,\s*C\s*\.\s*A\s*$/i,', C.A.').replace(/\s+C\s*\.\s*A\s*$/i,' C.A.').replace(/\s+S\s*\.\s*A\s*$/i,' S.A.').replace(/\s+S\s*\.\s*R\s*\.\s*L\s*$/i,' S.R.L.').trim();
   const clientName=rawClient,iv=isIvss(u,uf),dueDateIso=extractDueDate(ct,iv);
   if(!dueDateIso)notes.push('Vencimiento no indicado en el PDF');
   const pd=detectPeriod(ct,fn),ivd=iv?extractIvss(ct,pd,dueDateIso):{currentStr:'',overdueStr:'',concepts:[]},concepts=ivd.concepts.length?ivd.concepts:(iv?[]:extractMuni(ct,dueDateIso));
